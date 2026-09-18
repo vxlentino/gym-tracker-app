@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Alert,
   FlatList,
@@ -15,23 +16,34 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { COLORES } from "../colores";
 import { EJERCICIOS_DB, EQUIPAMIENTO, GRUPOS_MUSCULARES } from "../ejercicios";
+
+const UI = {
+  bgApp: "#09090B",
+  bgCard: "#131317",
+  bgInput: "#1C1C22",
+  bgPill: "#1F1F27",
+  borderSubtle: "#23232C",
+  accentPrimary: "#3B82F6",
+  accentDanger: "#EF4444",
+  textPrimary: "#F4F4F5",
+  textSecondary: "#A1A1AA",
+  textMuted: "#52525B",
+};
 
 export default function PantallaCatalogo() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [ejerciciosPersonalizados, setEjerciciosPersonalizados] = useState<
     any[]
   >([]);
 
-  // --- ESTADOS PARA BÚSQUEDA Y FILTROS ---
   const [busquedaCatalog, setBusquedaCatalog] = useState("");
   const [filtroEquipamientoCat, setFiltroEquipamientoCat] =
     useState("Todo Equipamiento");
   const [filtroMusculoCat, setFiltroMusculoCat] = useState("Todos Músculos");
   const [verMisEjercicios, setVerMisEjercicios] = useState(false);
 
-  // --- ESTADOS PARA EL FORMULARIO DE CREAR/EDITAR ---
   const [modalCrearEjercicioVisible, setModalCrearEjercicioVisible] =
     useState(false);
   const [ejercicioEditandoId, setEjercicioEditandoId] = useState<string | null>(
@@ -47,7 +59,6 @@ export default function PantallaCatalogo() {
     string[]
   >([]);
 
-  // --- ESTADOS PARA LOS SUB-MODALES DESLIZABLES ---
   const [tipoSelectorAbierto, setTipoSelectorAbierto] = useState<
     | "equipamiento"
     | "primario"
@@ -84,10 +95,7 @@ export default function PantallaCatalogo() {
   const seleccionarMedia = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert(
-        "Permiso denegado",
-        "Se requiere acceso a la galería para subir archivos.",
-      );
+      Alert.alert("Permiso denegado", "Se requiere acceso a la galería.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -103,12 +111,10 @@ export default function PantallaCatalogo() {
       Alert.alert("Error", "El nombre es obligatorio.");
       return;
     }
-
     const todosLosMusculos = [
       nuevoMusculoEjercicio,
       ...nuevosMusculosSecundarios,
     ];
-
     const nuevoEj = {
       id: ejercicioEditandoId ? ejercicioEditandoId : `custom_${Date.now()}`,
       nombre: nuevoNombreEjercicio.trim(),
@@ -135,7 +141,6 @@ export default function PantallaCatalogo() {
     } catch (error) {
       console.error(error);
     }
-
     setModalCrearEjercicioVisible(false);
     setEjercicioEditandoId(null);
     setNuevosMusculosSecundarios([]);
@@ -144,7 +149,7 @@ export default function PantallaCatalogo() {
   const eliminarEjercicioDeDB = (idCustom: string) => {
     Alert.alert(
       "Eliminar Ejercicio",
-      "¿Borrar definitivamente este ejercicio del catálogo?",
+      "¿Borrar definitivamente este ejercicio?",
       [
         { text: "Cancelar", style: "cancel" },
         {
@@ -176,14 +181,12 @@ export default function PantallaCatalogo() {
     setNuevoEquipamiento(item.equipamiento || "Ninguno");
     setNuevoMediaUrl(item.imagenUrl || "");
     setNuevaDescripcion(item.descripcion || "");
-    const secundariosPrevios = item.musculosTrabajados
-      ? item.musculosTrabajados.slice(1)
-      : [];
-    setNuevosMusculosSecundarios(secundariosPrevios);
+    setNuevosMusculosSecundarios(
+      item.musculosTrabajados ? item.musculosTrabajados.slice(1) : [],
+    );
     setModalCrearEjercicioVisible(true);
   };
 
-  // --- LÓGICA DE FILTRADO EN TIEMPO REAL ---
   const TODOS_LOS_EJERCICIOS = [
     ...EJERCICIOS_DB,
     ...ejerciciosPersonalizados,
@@ -200,8 +203,6 @@ export default function PantallaCatalogo() {
     const coincideEquipo =
       filtroEquipamientoCat === "Todo Equipamiento" ||
       e.equipamiento === filtroEquipamientoCat;
-
-    // Si el botón de "Mis Ejercicios" está activo, solo muestra los que tienen "custom" en el ID
     const coincideCustom = verMisEjercicios ? e.id.includes("custom") : true;
 
     return (
@@ -210,18 +211,23 @@ export default function PantallaCatalogo() {
   });
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}>
       <Stack.Screen options={{ headerShown: false }} />
+
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.botonAtrasCabecera}
+          style={styles.btnNavCircular}
         >
-          <Text style={styles.iconoAtras}>˅</Text>
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={26}
+            color={UI.textPrimary}
+          />
         </TouchableOpacity>
-        <Text style={styles.tituloPrincipal}>Ejercicios</Text>
+        <Text style={styles.tituloPrincipal}>Biblioteca</Text>
         <TouchableOpacity
-          style={styles.botonCrearHeader}
+          style={styles.btnNavCircular}
           onPress={() => {
             setEjercicioEditandoId(null);
             setNuevoNombreEjercicio("");
@@ -235,111 +241,84 @@ export default function PantallaCatalogo() {
         >
           <MaterialCommunityIcons
             name="plus"
-            size={28}
-            color={COLORES.azulHevy}
+            size={22}
+            color={UI.textPrimary}
           />
         </TouchableOpacity>
       </View>
 
-      {/* --- BARRA DE BÚSQUEDA --- */}
-      <View style={{ paddingHorizontal: 20, marginBottom: 15 }}>
-        <View
-          style={{
-            backgroundColor: "#1c1c1e",
-            borderRadius: 10,
-            paddingHorizontal: 15,
-            paddingVertical: 12,
-            flexDirection: "row",
-            alignItems: "center",
-          }}
-        >
-          <MaterialCommunityIcons
-            name="magnify"
-            size={20}
-            color="#666"
-            style={{ marginRight: 10 }}
-          />
-          <TextInput
-            placeholder="Buscar ejercicio"
-            placeholderTextColor="#666"
-            style={{ color: "#fff", fontSize: 16, flex: 1 }}
-            value={busquedaCatalog}
-            onChangeText={setBusquedaCatalog}
-          />
-        </View>
+      <View style={styles.cajaInputBusqueda}>
+        <MaterialCommunityIcons name="magnify" size={20} color={UI.textMuted} />
+        <TextInput
+          placeholder="Buscar ejercicio..."
+          placeholderTextColor={UI.textMuted}
+          style={styles.inputBusqueda}
+          value={busquedaCatalog}
+          onChangeText={setBusquedaCatalog}
+        />
       </View>
 
-      {/* --- FILTROS HORIZONTALES (Mis Ejercicios / Equipamiento / Músculo) --- */}
-      <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
+      <View style={styles.filaFiltrosHorizontal}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 10 }}
+          contentContainerStyle={{ gap: 8 }}
         >
           <TouchableOpacity
-            style={{
-              backgroundColor: verMisEjercicios ? COLORES.azulHevy : "#1c1c1e",
-              paddingVertical: 10,
-              paddingHorizontal: 15,
-              borderRadius: 10,
-            }}
+            style={[
+              styles.chipFiltro,
+              verMisEjercicios && styles.chipFiltroActivo,
+            ]}
             onPress={() => setVerMisEjercicios(!verMisEjercicios)}
           >
             <Text
-              style={{
-                color: verMisEjercicios ? "#fff" : COLORES.azulHevy,
-                fontSize: 14,
-              }}
+              style={[
+                styles.textoChipFiltro,
+                verMisEjercicios && styles.textoChipFiltroActivo,
+              ]}
             >
               Mis Ejercicios
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={{
-              backgroundColor: "#1c1c1e",
-              paddingVertical: 10,
-              paddingHorizontal: 15,
-              borderRadius: 10,
-            }}
+            style={[
+              styles.chipFiltro,
+              filtroEquipamientoCat !== "Todo Equipamiento" &&
+                styles.chipFiltroActivo,
+            ]}
             onPress={() => {
               setBusquedaSubModal("");
               setTipoSelectorAbierto("filtroEquipoCat");
             }}
           >
             <Text
-              style={{
-                color:
-                  filtroEquipamientoCat === "Todo Equipamiento"
-                    ? "#fff"
-                    : COLORES.azulHevy,
-                fontSize: 14,
-              }}
+              style={[
+                styles.textoChipFiltro,
+                filtroEquipamientoCat !== "Todo Equipamiento" &&
+                  styles.textoChipFiltroActivo,
+              ]}
             >
               {filtroEquipamientoCat}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={{
-              backgroundColor: "#1c1c1e",
-              paddingVertical: 10,
-              paddingHorizontal: 15,
-              borderRadius: 10,
-            }}
+            style={[
+              styles.chipFiltro,
+              filtroMusculoCat !== "Todos Músculos" && styles.chipFiltroActivo,
+            ]}
             onPress={() => {
               setBusquedaSubModal("");
               setTipoSelectorAbierto("filtroMusculoCat");
             }}
           >
             <Text
-              style={{
-                color:
-                  filtroMusculoCat === "Todos Músculos"
-                    ? "#fff"
-                    : COLORES.azulHevy,
-                fontSize: 14,
-              }}
+              style={[
+                styles.textoChipFiltro,
+                filtroMusculoCat !== "Todos Músculos" &&
+                  styles.textoChipFiltroActivo,
+              ]}
             >
               {filtroMusculoCat}
             </Text>
@@ -347,32 +326,20 @@ export default function PantallaCatalogo() {
         </ScrollView>
       </View>
 
-      {/* --- LISTA DE EJERCICIOS FILTRADOS --- */}
       <FlatList
         data={ejerciciosFiltrados}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingBottom: 50 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 50 }}
         ListEmptyComponent={
-          <Text style={{ color: "#666", textAlign: "center", marginTop: 20 }}>
-            No se encontraron ejercicios
-          </Text>
+          <Text style={styles.textoVacio}>No se encontraron ejercicios.</Text>
         }
         renderItem={({ item }) => {
           const miniatura = item.imagenUrl || item.gifUrl;
           const esCustom = item.id.includes("custom");
 
           return (
-            <View style={styles.itemEjercicio}>
-              <View
-                style={[
-                  styles.imagenMini,
-                  {
-                    overflow: "hidden",
-                    justifyContent: "center",
-                    alignItems: "center",
-                  },
-                ]}
-              >
+            <View style={styles.itemFilaCatalogo}>
+              <View style={styles.miniaturaCatalogoContenedor}>
                 {miniatura ? (
                   <Image
                     source={{ uri: miniatura }}
@@ -381,32 +348,42 @@ export default function PantallaCatalogo() {
                 ) : (
                   <MaterialCommunityIcons
                     name="dumbbell"
-                    size={24}
-                    color={COLORES.grisOscuro}
+                    size={20}
+                    color={UI.textMuted}
                   />
                 )}
               </View>
 
               <View style={{ flex: 1 }}>
-                <Text style={styles.textoNombre}>{item.nombre}</Text>
-                <Text style={styles.textoMusculo}>
-                  {item.musculo} {esCustom && "★"}
+                <Text style={styles.nombreItemCatalogo} numberOfLines={1}>
+                  {item.nombre}
+                </Text>
+                <Text style={styles.subItemCatalogo}>
+                  {item.musculo} {esCustom && " • Personalizado"}
                 </Text>
               </View>
 
               {esCustom && (
                 <View style={styles.filaAccionesDB}>
                   <TouchableOpacity
-                    style={styles.botonAccionDB}
+                    style={styles.btnIconoMini}
                     onPress={() => abrirEditor(item)}
                   >
-                    <Text style={styles.textoEditarDB}>EDITAR</Text>
+                    <MaterialCommunityIcons
+                      name="pencil-outline"
+                      size={18}
+                      color={UI.textSecondary}
+                    />
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={styles.botonAccionDB}
+                    style={styles.btnIconoMini}
                     onPress={() => eliminarEjercicioDeDB(item.id)}
                   >
-                    <Text style={styles.textoEliminarDB}>ELIMINAR</Text>
+                    <MaterialCommunityIcons
+                      name="trash-can-outline"
+                      size={18}
+                      color={UI.accentDanger}
+                    />
                   </TouchableOpacity>
                 </View>
               )}
@@ -415,70 +392,42 @@ export default function PantallaCatalogo() {
         }}
       />
 
-      {/* --- MODAL DE CREACIÓN ESTILO HEVY --- */}
+      {/* MODAL CREACIÓN */}
       <Modal
         animationType="slide"
         transparent={false}
         visible={modalCrearEjercicioVisible}
         onRequestClose={() => setModalCrearEjercicioVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: "#000" }}>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-              paddingHorizontal: 20,
-              paddingTop: 50,
-              paddingBottom: 15,
-              borderBottomWidth: 1,
-              borderBottomColor: "#111",
-            }}
-          >
+        <View
+          style={[
+            styles.pantallaModalCompleta,
+            { paddingTop: Math.max(insets.top, 20) },
+          ]}
+        >
+          <View style={styles.navBarCatalogo}>
             <TouchableOpacity
               onPress={() => setModalCrearEjercicioVisible(false)}
-              style={{ padding: 10, marginLeft: -10 }}
             >
-              <MaterialCommunityIcons
-                name="arrow-left"
-                size={24}
-                color="#fff"
-              />
+              <Text style={styles.linkCancelar}>Cancelar</Text>
             </TouchableOpacity>
-            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
-              {ejercicioEditandoId ? "Editar Ejercicio" : "Crear Ejercicio"}
+            <Text style={styles.tituloNavCatalogo}>
+              {ejercicioEditandoId ? "Editar ejercicio" : "Crear ejercicio"}
             </Text>
-            <TouchableOpacity
-              style={{
-                backgroundColor: COLORES.azulHevy,
-                paddingHorizontal: 16,
-                paddingVertical: 8,
-                borderRadius: 8,
-              }}
-              onPress={guardarEjercicioPersonalizado}
-            >
-              <Text style={{ color: "#fff", fontWeight: "bold" }}>Guardar</Text>
+            <TouchableOpacity onPress={guardarEjercicioPersonalizado}>
+              <Text style={styles.linkAccionAzul}>Guardar</Text>
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ padding: 16 }}
+          >
             <TouchableOpacity
-              style={{ alignItems: "center", marginTop: 30, marginBottom: 30 }}
+              style={styles.btnAgregarFoto}
               onPress={seleccionarMedia}
             >
-              <View
-                style={{
-                  width: 100,
-                  height: 100,
-                  borderRadius: 50,
-                  backgroundColor: "#1c1c1e",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  overflow: "hidden",
-                  borderWidth: 1,
-                  borderColor: "#333",
-                }}
-              >
+              <View style={styles.avatarFoto}>
                 {nuevoMediaUrl ? (
                   <Image
                     source={{ uri: nuevoMediaUrl }}
@@ -487,61 +436,38 @@ export default function PantallaCatalogo() {
                 ) : (
                   <MaterialCommunityIcons
                     name="camera-plus"
-                    size={30}
-                    color="#fff"
+                    size={28}
+                    color={UI.textMuted}
                   />
                 )}
               </View>
-              <Text
-                style={{ color: COLORES.azulHevy, fontSize: 14, marginTop: 15 }}
-              >
-                Añadir recurso
-              </Text>
+              <Text style={styles.textoAgregarFoto}>Añadir imagen o GIF</Text>
             </TouchableOpacity>
 
-            <View style={{ paddingHorizontal: 20, marginBottom: 30 }}>
+            <View style={styles.seccionFormulario}>
               <TextInput
-                style={{
-                  color: "#fff",
-                  fontSize: 20,
-                  fontWeight: "bold",
-                  borderBottomWidth: 1,
-                  borderBottomColor: "#333",
-                  paddingBottom: 10,
-                }}
-                placeholder="Nombre de Ejercicio"
-                placeholderTextColor="#666"
+                style={styles.inputFormularioGrande}
+                placeholder="Nombre del ejercicio"
+                placeholderTextColor={UI.textMuted}
                 value={nuevoNombreEjercicio}
                 onChangeText={setNuevoNombreEjercicio}
               />
             </View>
 
-            <View style={{ paddingHorizontal: 20 }}>
+            <View style={styles.cajaOpcionesFormulario}>
               <TouchableOpacity
-                style={{
-                  borderBottomWidth: 1,
-                  borderBottomColor: "#111",
-                  paddingVertical: 15,
-                }}
+                style={styles.filaFormulario}
                 onPress={() => setTipoSelectorAbierto("equipamiento")}
               >
-                <Text style={{ color: "#fff", fontSize: 16, marginBottom: 5 }}>
-                  Equipamiento
-                </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                  }}
-                >
+                <Text style={styles.labelFormulario}>Equipamiento</Text>
+                <View style={styles.valorFormularioArrow}>
                   <Text
-                    style={{
-                      color:
-                        nuevoEquipamiento === "Ninguno"
-                          ? COLORES.azulHevy
-                          : "#fff",
-                      fontSize: 14,
-                    }}
+                    style={[
+                      styles.textoValorFormulario,
+                      nuevoEquipamiento !== "Ninguno" && {
+                        color: UI.textPrimary,
+                      },
+                    ]}
                   >
                     {nuevoEquipamiento === "Ninguno"
                       ? "Seleccionar"
@@ -550,73 +476,56 @@ export default function PantallaCatalogo() {
                   <MaterialCommunityIcons
                     name="chevron-right"
                     size={20}
-                    color="#666"
+                    color={UI.textMuted}
                   />
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={{
-                  borderBottomWidth: 1,
-                  borderBottomColor: "#111",
-                  paddingVertical: 15,
-                }}
+                style={styles.filaFormulario}
                 onPress={() => setTipoSelectorAbierto("primario")}
               >
-                <Text style={{ color: "#fff", fontSize: 16, marginBottom: 5 }}>
-                  Grupo Muscular Primario
-                </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <Text style={{ color: "#fff", fontSize: 14 }}>
+                <Text style={styles.labelFormulario}>Músculo principal</Text>
+                <View style={styles.valorFormularioArrow}>
+                  <Text
+                    style={[
+                      styles.textoValorFormulario,
+                      { color: UI.textPrimary },
+                    ]}
+                  >
                     {nuevoMusculoEjercicio}
                   </Text>
                   <MaterialCommunityIcons
                     name="chevron-right"
                     size={20}
-                    color="#666"
+                    color={UI.textMuted}
                   />
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={{
-                  borderBottomWidth: 1,
-                  borderBottomColor: "#111",
-                  paddingVertical: 15,
-                }}
+                style={[styles.filaFormulario, { borderBottomWidth: 0 }]}
                 onPress={() => setTipoSelectorAbierto("secundario")}
               >
-                <Text style={{ color: "#fff", fontSize: 16, marginBottom: 5 }}>
-                  Otros músculos
-                </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                  }}
-                >
+                <Text style={styles.labelFormulario}>Músculos secundarios</Text>
+                <View style={styles.valorFormularioArrow}>
                   <Text
-                    style={{
-                      color:
-                        nuevosMusculosSecundarios.length === 0
-                          ? COLORES.azulHevy
-                          : "#fff",
-                      fontSize: 14,
-                    }}
+                    style={[
+                      styles.textoValorFormulario,
+                      nuevosMusculosSecundarios.length > 0 && {
+                        color: UI.textPrimary,
+                      },
+                    ]}
+                    numberOfLines={1}
                   >
                     {nuevosMusculosSecundarios.length === 0
-                      ? "Seleccionar (opcional)"
+                      ? "Opcional"
                       : nuevosMusculosSecundarios.join(", ")}
                   </Text>
                   <MaterialCommunityIcons
                     name="chevron-right"
                     size={20}
-                    color="#666"
+                    color={UI.textMuted}
                   />
                 </View>
               </TouchableOpacity>
@@ -625,80 +534,40 @@ export default function PantallaCatalogo() {
         </View>
       </Modal>
 
-      {/* --- SUB-MODAL DESLIZABLE (EQUIPO / MÚSCULOS / FILTROS) --- */}
+      {/* SUB-MODAL DESLIZABLE */}
       <Modal
         animationType="slide"
         transparent={false}
         visible={!!tipoSelectorAbierto}
         onRequestClose={() => setTipoSelectorAbierto(null)}
       >
-        <View style={{ flex: 1, backgroundColor: "#000" }}>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-              paddingHorizontal: 20,
-              paddingTop: 50,
-              paddingBottom: 15,
-              borderBottomWidth: 1,
-              borderBottomColor: "#111",
-            }}
-          >
+        <View
+          style={[
+            styles.pantallaModalCompleta,
+            { paddingTop: Math.max(insets.top, 20) },
+          ]}
+        >
+          <View style={styles.navBarCatalogo}>
             <TouchableOpacity onPress={() => setTipoSelectorAbierto(null)}>
-              <Text style={{ color: COLORES.azulHevy, fontSize: 16 }}>
-                Cancelar
-              </Text>
+              <Text style={styles.linkCancelar}>Cerrar</Text>
             </TouchableOpacity>
-            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
-              {tipoSelectorAbierto === "equipamiento" ||
-              tipoSelectorAbierto === "filtroEquipoCat"
-                ? "Equipamiento"
-                : tipoSelectorAbierto === "primario" ||
-                    tipoSelectorAbierto === "filtroMusculoCat"
-                  ? "Grupo Muscular"
-                  : "Músculos Secundarios"}
-            </Text>
-            <TouchableOpacity onPress={() => setTipoSelectorAbierto(null)}>
-              <Text
-                style={{
-                  color: COLORES.azulHevy,
-                  fontSize: 16,
-                  fontWeight: "bold",
-                }}
-              >
-                Listo
-              </Text>
-            </TouchableOpacity>
+            <Text style={styles.tituloNavCatalogo}>Seleccionar</Text>
+            <View style={{ width: 44 }} />
           </View>
 
-          <View
-            style={{ paddingHorizontal: 20, marginTop: 15, marginBottom: 15 }}
-          >
-            <View
-              style={{
-                backgroundColor: "#1c1c1e",
-                borderRadius: 10,
-                paddingHorizontal: 15,
-                paddingVertical: 10,
-                flexDirection: "row",
-                alignItems: "center",
-              }}
-            >
-              <MaterialCommunityIcons
-                name="magnify"
-                size={20}
-                color="#666"
-                style={{ marginRight: 10 }}
-              />
-              <TextInput
-                placeholder="Buscar"
-                placeholderTextColor="#666"
-                style={{ color: "#fff", flex: 1 }}
-                value={busquedaSubModal}
-                onChangeText={setBusquedaSubModal}
-              />
-            </View>
+          <View style={styles.cajaInputBusqueda}>
+            <MaterialCommunityIcons
+              name="magnify"
+              size={20}
+              color={UI.textMuted}
+            />
+            <TextInput
+              placeholder="Buscar..."
+              placeholderTextColor={UI.textMuted}
+              style={styles.inputBusqueda}
+              value={busquedaSubModal}
+              onChangeText={setBusquedaSubModal}
+            />
           </View>
 
           <FlatList
@@ -726,15 +595,7 @@ export default function PantallaCatalogo() {
 
               return (
                 <TouchableOpacity
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    paddingVertical: 18,
-                    paddingHorizontal: 20,
-                    borderBottomWidth: 1,
-                    borderBottomColor: "#111",
-                  }}
+                  style={styles.filaSeleccionSimple}
                   onPress={() => {
                     if (tipoSelectorAbierto === "equipamiento") {
                       setNuevoEquipamiento(item);
@@ -753,12 +614,12 @@ export default function PantallaCatalogo() {
                     }
                   }}
                 >
-                  <Text style={{ color: "#fff", fontSize: 16 }}>{item}</Text>
+                  <Text style={styles.textoOpcionSimple}>{item}</Text>
                   {estaSeleccionado && (
                     <MaterialCommunityIcons
                       name="check"
-                      size={24}
-                      color={COLORES.azulHevy}
+                      size={22}
+                      color={UI.accentPrimary}
                     />
                   )}
                 </TouchableOpacity>
@@ -772,78 +633,225 @@ export default function PantallaCatalogo() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORES.fondoApp, paddingTop: 40 },
+  container: { flex: 1, backgroundColor: UI.bgApp },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    marginBottom: 10,
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
   },
-  botonAtrasCabecera: { padding: 10, marginLeft: -10 },
-  iconoAtras: {
-    color: COLORES.textoBlanco,
-    fontSize: 24,
-    fontWeight: "bold",
-    transform: [{ rotate: "90deg" }],
+  btnNavCircular: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
   tituloPrincipal: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: COLORES.textoBlanco,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+    fontSize: 16,
+    fontWeight: "700",
+    color: UI.textPrimary,
   },
-  botonCrearHeader: {
-    paddingHorizontal: 10,
-  },
-  itemEjercicio: {
+  cajaInputBusqueda: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    backgroundColor: UI.bgCard,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    gap: 8,
   },
-  imagenMini: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    marginRight: 15,
-    backgroundColor: "rgba(255,255,255,0.05)",
+  inputBusqueda: {
+    flex: 1,
+    fontSize: 14,
+    color: UI.textPrimary,
   },
-  textoNombre: {
-    color: COLORES.textoBlanco,
-    fontSize: 16,
+  filaFiltrosHorizontal: {
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
+  chipFiltro: {
+    backgroundColor: UI.bgCard,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  chipFiltroActivo: {
+    backgroundColor: "rgba(59, 130, 246, 0.15)",
+    borderColor: UI.accentPrimary,
+  },
+  textoChipFiltro: {
+    fontSize: 12,
     fontWeight: "600",
-    marginBottom: 4,
+    color: UI.textSecondary,
   },
-  textoMusculo: {
-    color: COLORES.grisOscuro,
+  textoChipFiltroActivo: {
+    color: UI.accentPrimary,
+  },
+  textoVacio: {
+    color: UI.textMuted,
+    textAlign: "center",
+    marginTop: 30,
     fontSize: 13,
-    fontWeight: "500",
+  },
+  itemFilaCatalogo: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
+  },
+  toqueEjercicioCatalogo: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 12,
+  },
+  miniaturaCatalogoContenedor: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  nombreItemCatalogo: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: UI.textPrimary,
+  },
+  subItemCatalogo: {
+    fontSize: 12,
+    color: UI.textSecondary,
+    marginTop: 2,
   },
   filaAccionesDB: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
   },
-  botonAccionDB: {
-    paddingVertical: 5,
-    paddingLeft: 15,
+  btnIconoMini: {
+    padding: 8,
+    backgroundColor: UI.bgCard,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
-  textoEditarDB: {
-    color: COLORES.azulHevy,
-    fontWeight: "bold",
-    fontSize: 11,
-    letterSpacing: 1,
+  pantallaModalCompleta: {
+    flex: 1,
+    backgroundColor: UI.bgApp,
   },
-  textoEliminarDB: {
-    color: COLORES.rojoPeligro,
-    fontWeight: "bold",
-    fontSize: 11,
-    letterSpacing: 1,
+  navBarCatalogo: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
+  },
+  tituloNavCatalogo: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: UI.textPrimary,
+  },
+  linkAccionAzul: {
+    color: UI.accentPrimary,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  linkCancelar: {
+    color: UI.textSecondary,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  btnAgregarFoto: {
+    alignItems: "center",
+    marginVertical: 24,
+  },
+  avatarFoto: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  textoAgregarFoto: {
+    color: UI.accentPrimary,
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 12,
+  },
+  seccionFormulario: {
+    marginBottom: 24,
+  },
+  inputFormularioGrande: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: UI.textPrimary,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
+    paddingBottom: 10,
+  },
+  cajaOpcionesFormulario: {
+    backgroundColor: UI.bgCard,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    paddingHorizontal: 16,
+  },
+  filaFormulario: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
+  },
+  labelFormulario: {
+    color: UI.textPrimary,
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  valorFormularioArrow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    maxWidth: "50%",
+  },
+  textoValorFormulario: {
+    fontSize: 14,
+    color: UI.textMuted,
+  },
+  filaSeleccionSimple: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
+  },
+  textoOpcionSimple: {
+    fontSize: 15,
+    fontWeight: "500",
+    color: UI.textPrimary,
   },
 });

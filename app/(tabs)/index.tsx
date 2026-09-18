@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Alert,
   FlatList,
@@ -15,7 +17,19 @@ import {
   GestureHandlerRootView,
   Swipeable,
 } from "react-native-gesture-handler";
-import { COLORES } from "../../colores";
+
+const UI = {
+  bgApp: "#09090B",
+  bgCard: "#131317",
+  bgInput: "#1C1C22",
+  bgPill: "#1F1F27",
+  borderSubtle: "#23232C",
+  accentPrimary: "#3B82F6",
+  accentDanger: "#EF4444",
+  textPrimary: "#F4F4F5",
+  textSecondary: "#A1A1AA",
+  textMuted: "#52525B",
+};
 
 export default function HomeScreen() {
   const [carpetas, setCarpetas] = useState<any[]>([]);
@@ -24,6 +38,7 @@ export default function HomeScreen() {
   const [modalRutinaVisible, setModalRutinaVisible] = useState(false);
   const [nombreNuevaRutina, setNombreNuevaRutina] = useState("");
   const [carpetaDestinoId, setCarpetaDestinoId] = useState<string | null>(null);
+
   const [opcionesCarpetaId, setOpcionesCarpetaId] = useState<string | null>(
     null,
   );
@@ -31,8 +46,6 @@ export default function HomeScreen() {
     idCarpeta: string;
     nombreRutina: string;
   } | null>(null);
-
-  // Puente para saber exactamente qué estamos editando sin romper los carteles
   const [rutinaAEditar, setRutinaAEditar] = useState<{
     idCarpeta: string;
     nombreRutina: string;
@@ -51,7 +64,6 @@ export default function HomeScreen() {
   const [modalNombreVisible, setModalNombreVisible] = useState(false);
   const [inputNombre, setInputNombre] = useState("");
 
-  // --- ESTADOS PARA EL MODAL OSCURO DE ELIMINAR ---
   const [modalEliminarVisible, setModalEliminarVisible] = useState(false);
   const [itemAEliminar, setItemAEliminar] = useState<{
     tipo: "carpeta" | "rutina";
@@ -61,6 +73,7 @@ export default function HomeScreen() {
   } | null>(null);
 
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     cargarDatos();
@@ -69,9 +82,7 @@ export default function HomeScreen() {
   const cargarDatos = async () => {
     try {
       const nombreGuardado = await AsyncStorage.getItem("@nombre_usuario");
-      if (!nombreGuardado) {
-        setModalNombreVisible(true);
-      }
+      if (!nombreGuardado) setModalNombreVisible(true);
 
       const datosV2 = await AsyncStorage.getItem("@gym_carpetas_v2");
       if (datosV2 !== null) {
@@ -94,7 +105,7 @@ export default function HomeScreen() {
         }
       }
     } catch (error) {
-      console.error("Error cargando datos", error);
+      console.error(error);
     }
   };
 
@@ -102,8 +113,6 @@ export default function HomeScreen() {
     if (inputNombre.trim() !== "") {
       await AsyncStorage.setItem("@nombre_usuario", inputNombre.trim());
       setModalNombreVisible(false);
-    } else {
-      Alert.alert("Ey", "Por favor, ingresá un nombre para continuar.");
     }
   };
 
@@ -114,7 +123,7 @@ export default function HomeScreen() {
         JSON.stringify(nuevasCarpetas),
       );
     } catch (error) {
-      console.error("Error guardando carpetas", error);
+      console.error(error);
     }
   };
 
@@ -135,14 +144,11 @@ export default function HomeScreen() {
 
   const editarCarpeta = () => {
     if (nuevoNombreEdicionCarpeta.trim() === "" || !carpetaAEditarId) return;
-
-    const nuevasCarpetas = carpetas.map((c) => {
-      if (c.id === carpetaAEditarId) {
-        return { ...c, nombre: nuevoNombreEdicionCarpeta };
-      }
-      return c;
-    });
-
+    const nuevasCarpetas = carpetas.map((c) =>
+      c.id === carpetaAEditarId
+        ? { ...c, nombre: nuevoNombreEdicionCarpeta }
+        : c,
+    );
     setCarpetas(nuevasCarpetas);
     guardarCarpetas(nuevasCarpetas);
     setModalEditarCarpetaVisible(false);
@@ -150,10 +156,9 @@ export default function HomeScreen() {
   };
 
   const toggleExpandirCarpeta = (idCarpeta: string) => {
-    const nuevasCarpetas = carpetas.map((c) => {
-      if (c.id === idCarpeta) return { ...c, expandida: !c.expandida };
-      return c;
-    });
+    const nuevasCarpetas = carpetas.map((c) =>
+      c.id === idCarpeta ? { ...c, expandida: !c.expandida } : c,
+    );
     setCarpetas(nuevasCarpetas);
     guardarCarpetas(nuevasCarpetas);
   };
@@ -166,28 +171,20 @@ export default function HomeScreen() {
   const crearRutina = () => {
     const nombreLimpio = nombreNuevaRutina.trim();
     if (nombreLimpio === "" || !carpetaDestinoId) return;
-
     const existeDuplicado = carpetas.some((c) =>
       c.rutinas.some(
         (r: string) => r.toLowerCase() === nombreLimpio.toLowerCase(),
       ),
     );
-
     if (existeDuplicado) {
-      Alert.alert(
-        "Nombre Repetido",
-        `Ya tenés una rutina llamada "${nombreLimpio}". Por favor, agregale algo para diferenciarla (ej. "Upper 2").`,
-      );
+      Alert.alert("Nombre Repetido", `Ya existe una rutina "${nombreLimpio}".`);
       return;
     }
-
-    const nuevasCarpetas = carpetas.map((c) => {
-      if (c.id === carpetaDestinoId) {
-        return { ...c, rutinas: [...c.rutinas, nombreLimpio] };
-      }
-      return c;
-    });
-
+    const nuevasCarpetas = carpetas.map((c) =>
+      c.id === carpetaDestinoId
+        ? { ...c, rutinas: [...c.rutinas, nombreLimpio] }
+        : c,
+    );
     setCarpetas(nuevasCarpetas);
     guardarCarpetas(nuevasCarpetas);
     setNombreNuevaRutina("");
@@ -196,39 +193,32 @@ export default function HomeScreen() {
 
   const editarRutina = async () => {
     if (nuevoNombreEdicionRutina.trim() === "" || !rutinaAEditar) return;
-
     const { idCarpeta, nombreRutina } = rutinaAEditar;
     const nuevoNombre = nuevoNombreEdicionRutina.trim();
-
     if (nuevoNombre.toLowerCase() !== nombreRutina.toLowerCase()) {
       const existeDuplicado = carpetas.some((c) =>
         c.rutinas.some(
           (r: string) => r.toLowerCase() === nuevoNombre.toLowerCase(),
         ),
       );
-
       if (existeDuplicado) {
-        Alert.alert(
-          "Nombre Repetido",
-          `Ya tenés otra rutina llamada "${nuevoNombre}". Elegí un nombre distinto.`,
-        );
+        Alert.alert("Nombre Repetido", `Ya existe "${nuevoNombre}".`);
         return;
       }
     }
-
     const nuevasCarpetas = carpetas.map((c) => {
       if (c.id === idCarpeta) {
-        const nuevasRutinas = c.rutinas.map((r: string) =>
-          r === nombreRutina ? nuevoNombre : r,
-        );
-        return { ...c, rutinas: nuevasRutinas };
+        return {
+          ...c,
+          rutinas: c.rutinas.map((r: string) =>
+            r === nombreRutina ? nuevoNombre : r,
+          ),
+        };
       }
       return c;
     });
-
     setCarpetas(nuevasCarpetas);
     guardarCarpetas(nuevasCarpetas);
-
     try {
       const datosViejos = await AsyncStorage.getItem(`@rutina_${nombreRutina}`);
       if (datosViejos !== null) {
@@ -238,12 +228,10 @@ export default function HomeScreen() {
     } catch (e) {
       console.error(e);
     }
-
     setModalEditarRutinaVisible(false);
     setRutinaAEditar(null);
   };
 
-  // --- LÓGICA DE ELIMINACIÓN PREMIUM CON MODAL OSCURO ---
   const confirmarEliminarCarpeta = (idCarpeta: string) => {
     const carpeta = carpetas.find((c) => c.id === idCarpeta);
     setItemAEliminar({
@@ -266,7 +254,6 @@ export default function HomeScreen() {
 
   const ejecutarEliminacion = async () => {
     if (!itemAEliminar) return;
-
     if (itemAEliminar.tipo === "carpeta") {
       const nuevasCarpetas = carpetas.filter(
         (c) => c.id !== itemAEliminar.idCarpeta,
@@ -291,7 +278,6 @@ export default function HomeScreen() {
       await AsyncStorage.removeItem(`@rutina_${itemAEliminar.nombreRutina}`);
       setOpcionesRutinaSeleccionada(null);
     }
-
     setModalEliminarVisible(false);
     setItemAEliminar(null);
   };
@@ -301,7 +287,7 @@ export default function HomeScreen() {
       style={styles.botonEliminarSwipeCarpeta}
       onPress={() => confirmarEliminarCarpeta(idCarpeta)}
     >
-      <Text style={styles.textoEliminarSwipe}>Borrar</Text>
+      <MaterialCommunityIcons name="trash-can-outline" size={24} color="#FFF" />
     </TouchableOpacity>
   );
 
@@ -313,29 +299,38 @@ export default function HomeScreen() {
       style={styles.botonEliminarSwipeRutina}
       onPress={() => confirmarEliminarRutina(idCarpeta, nombreRutina)}
     >
-      <Text style={styles.textoEliminarSwipe}>Borrar</Text>
+      <MaterialCommunityIcons name="trash-can-outline" size={20} color="#FFF" />
     </TouchableOpacity>
   );
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={styles.container}>
+      <View
+        style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}
+      >
+        {/* HEADER PRINCIPAL */}
         <View style={styles.header}>
-          <Text style={styles.tituloPrincipal}>Mis Entrenamientos</Text>
+          <Text style={styles.tituloPrincipal}>Rutinas</Text>
           <TouchableOpacity
-            style={styles.botonNuevaCarpetaCabecera}
+            style={styles.btnNavCircular}
             onPress={() => setModalCarpetaVisible(true)}
           >
-            <Text style={styles.textoNuevaCarpetaCabecera}>+ Carpeta</Text>
+            <MaterialCommunityIcons
+              name="folder-plus-outline"
+              size={22}
+              color={UI.textPrimary}
+            />
           </TouchableOpacity>
         </View>
 
         <FlatList
           data={carpetas}
           keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 100 }}
           ListEmptyComponent={
             <Text style={styles.textoVacio}>
-              No tenés carpetas todavía. ¡Creá una!
+              No tenés carpetas. Creá una para empezar.
             </Text>
           }
           renderItem={({ item }) => (
@@ -345,20 +340,34 @@ export default function HomeScreen() {
               >
                 <View style={styles.cabeceraCarpetaContainer}>
                   <TouchableOpacity
-                    style={styles.cabeceraCarpetaTexto}
+                    style={styles.cabeceraCarpetaToque}
                     onPress={() => toggleExpandirCarpeta(item.id)}
                   >
+                    <MaterialCommunityIcons
+                      name={
+                        item.expandida
+                          ? "folder-open-outline"
+                          : "folder-outline"
+                      }
+                      size={22}
+                      color={UI.accentPrimary}
+                    />
                     <Text style={styles.textoCarpeta}>{item.nombre}</Text>
-                    <Text style={styles.iconoExpandir}>
-                      {item.expandida ? "▼" : "▶"}
-                    </Text>
+                    <MaterialCommunityIcons
+                      name={item.expandida ? "chevron-up" : "chevron-down"}
+                      size={20}
+                      color={UI.textMuted}
+                    />
                   </TouchableOpacity>
-
                   <TouchableOpacity
                     style={styles.botonOpcionesCarpeta}
                     onPress={() => setOpcionesCarpetaId(item.id)}
                   >
-                    <Text style={styles.iconoOpcionesVertical}>⋮</Text>
+                    <MaterialCommunityIcons
+                      name="dots-horizontal"
+                      size={22}
+                      color={UI.textSecondary}
+                    />
                   </TouchableOpacity>
                 </View>
               </Swipeable>
@@ -374,13 +383,16 @@ export default function HomeScreen() {
                     >
                       <View style={styles.itemRutinaContainer}>
                         <TouchableOpacity
-                          style={styles.itemRutinaBotonCentral}
+                          style={styles.itemRutinaToque}
                           onPress={() => router.push(`/${rutina}`)}
                         >
+                          <MaterialCommunityIcons
+                            name="file-document-outline"
+                            size={18}
+                            color={UI.textSecondary}
+                          />
                           <Text style={styles.textoRutina}>{rutina}</Text>
-                          <Text style={styles.iconoEntrar}>→</Text>
                         </TouchableOpacity>
-
                         <TouchableOpacity
                           style={styles.botonOpcionesRutina}
                           onPress={() =>
@@ -390,21 +402,25 @@ export default function HomeScreen() {
                             })
                           }
                         >
-                          <Text style={styles.iconoOpcionesVerticalRutina}>
-                            ⋮
-                          </Text>
+                          <MaterialCommunityIcons
+                            name="dots-vertical"
+                            size={20}
+                            color={UI.textMuted}
+                          />
                         </TouchableOpacity>
                       </View>
                     </Swipeable>
                   ))}
-
                   <TouchableOpacity
                     style={styles.botonNuevaRutina}
                     onPress={() => abrirModalCrearRutina(item.id)}
                   >
-                    <Text style={styles.textoNuevaRutina}>
-                      + Añadir Rutina a esta carpeta
-                    </Text>
+                    <MaterialCommunityIcons
+                      name="plus"
+                      size={18}
+                      color={UI.textSecondary}
+                    />
+                    <Text style={styles.textoNuevaRutina}>Crear rutina</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -412,34 +428,31 @@ export default function HomeScreen() {
           )}
         />
 
-        {/* MODAL BIENVENIDA / PEDIR NOMBRE */}
+        {/* MODAL BIENVENIDA */}
         <Modal
           animationType="fade"
           transparent={true}
           visible={modalNombreVisible}
-          onRequestClose={() => {}}
         >
-          <View style={styles.modalOscuro}>
-            <View style={styles.cajaModal}>
-              <Text style={styles.tituloModalBienvenida}>
-                ¡Bienvenido a tu App!
-              </Text>
-              <Text style={styles.textoSubtituloBienvenida}>
+          <View style={styles.backdropModal}>
+            <View style={styles.cajaModalCentrada}>
+              <Text style={styles.tituloModalCentered}>¡Bienvenido!</Text>
+              <Text style={styles.subtituloModalCentered}>
                 ¿Cómo querés que te llame en los entrenamientos?
               </Text>
               <TextInput
-                style={styles.inputModal}
-                placeholder="Ingresá tu nombre o apodo..."
-                placeholderTextColor="#888"
+                style={styles.inputModalBase}
+                placeholder="Ingresá tu apodo..."
+                placeholderTextColor={UI.textMuted}
                 value={inputNombre}
                 onChangeText={setInputNombre}
                 autoFocus={true}
               />
               <TouchableOpacity
-                style={styles.botonGuardarBienvenida}
+                style={styles.btnPrimarioFull}
                 onPress={guardarNombre}
               >
-                <Text style={styles.textoGuardar}>Empezar</Text>
+                <Text style={styles.textoBtnPrimarioFull}>Comenzar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -452,29 +465,29 @@ export default function HomeScreen() {
           visible={modalCarpetaVisible}
           onRequestClose={() => setModalCarpetaVisible(false)}
         >
-          <View style={styles.modalOscuro}>
-            <View style={styles.cajaModal}>
-              <Text style={styles.tituloModal}>Nueva Carpeta</Text>
+          <View style={styles.backdropModal}>
+            <View style={styles.cajaModalCentrada}>
+              <Text style={styles.tituloModalCentered}>Nueva carpeta</Text>
               <TextInput
-                style={styles.inputModal}
-                placeholder="Ej. Bloque Hipertrofia..."
-                placeholderTextColor="#888"
+                style={styles.inputModalBase}
+                placeholder="Ej. Hipertrofia..."
+                placeholderTextColor={UI.textMuted}
                 value={nombreNuevaCarpeta}
                 onChangeText={setNombreNuevaCarpeta}
                 autoFocus={true}
               />
-              <View style={styles.filaBotones}>
+              <View style={styles.filaBotonesAccion}>
                 <TouchableOpacity
-                  style={styles.botonCancelar}
+                  style={styles.btnSecundarioMitad}
                   onPress={() => setModalCarpetaVisible(false)}
                 >
-                  <Text style={styles.textoCancelar}>Cancelar</Text>
+                  <Text style={styles.textoBtnSecundarioMitad}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.botonGuardar}
+                  style={styles.btnPrimarioMitad}
                   onPress={crearCarpeta}
                 >
-                  <Text style={styles.textoGuardar}>Crear</Text>
+                  <Text style={styles.textoBtnPrimarioMitad}>Crear</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -488,48 +501,48 @@ export default function HomeScreen() {
           visible={modalRutinaVisible}
           onRequestClose={() => setModalRutinaVisible(false)}
         >
-          <View style={styles.modalOscuro}>
-            <View style={styles.cajaModal}>
-              <Text style={styles.tituloModal}>Nueva Rutina</Text>
+          <View style={styles.backdropModal}>
+            <View style={styles.cajaModalCentrada}>
+              <Text style={styles.tituloModalCentered}>Nueva rutina</Text>
               <TextInput
-                style={styles.inputModal}
-                placeholder="Ej. Día de Empuje..."
-                placeholderTextColor="#888"
+                style={styles.inputModalBase}
+                placeholder="Ej. Empuje, Piernas..."
+                placeholderTextColor={UI.textMuted}
                 value={nombreNuevaRutina}
                 onChangeText={setNombreNuevaRutina}
                 autoFocus={true}
               />
-              <View style={styles.filaBotones}>
+              <View style={styles.filaBotonesAccion}>
                 <TouchableOpacity
-                  style={styles.botonCancelar}
+                  style={styles.btnSecundarioMitad}
                   onPress={() => setModalRutinaVisible(false)}
                 >
-                  <Text style={styles.textoCancelar}>Cancelar</Text>
+                  <Text style={styles.textoBtnSecundarioMitad}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.botonGuardar}
+                  style={styles.btnPrimarioMitad}
                   onPress={crearRutina}
                 >
-                  <Text style={styles.textoGuardar}>Crear</Text>
+                  <Text style={styles.textoBtnPrimarioMitad}>Crear</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </View>
         </Modal>
 
-        {/* MODAL OPCIONES CARPETA */}
+        {/* BOTTOM SHEET OPCIONES CARPETA */}
         <Modal
           animationType="fade"
           transparent={true}
           visible={!!opcionesCarpetaId}
           onRequestClose={() => setOpcionesCarpetaId(null)}
         >
-          <View style={styles.modalOscuroMenu}>
-            <View style={styles.cajaOpcionesMenu}>
-              <View style={styles.indicadorDrag} />
-              <Text style={styles.tituloOpciones}>Opciones de Carpeta</Text>
+          <View style={styles.backdropModalSheet}>
+            <View style={styles.sheetModal}>
+              <View style={styles.handleSheet} />
+              <Text style={styles.tituloSheet}>Opciones de carpeta</Text>
               <TouchableOpacity
-                style={styles.botonMenuOpcion}
+                style={styles.opcionFilaSheet}
                 onPress={() => {
                   const carpeta = carpetas.find(
                     (c) => c.id === opcionesCarpetaId,
@@ -540,26 +553,33 @@ export default function HomeScreen() {
                   setModalEditarCarpetaVisible(true);
                 }}
               >
-                <Text style={styles.textoMenuOpcion}>Renombrar Carpeta</Text>
+                <MaterialCommunityIcons
+                  name="pencil-outline"
+                  size={20}
+                  color={UI.textPrimary}
+                />
+                <Text style={styles.textoOpcionSheet}>Renombrar carpeta</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.botonMenuOpcion, { borderBottomWidth: 0 }]}
+                style={[styles.opcionFilaSheet, { borderBottomWidth: 0 }]}
                 onPress={() => confirmarEliminarCarpeta(opcionesCarpetaId!)}
               >
+                <MaterialCommunityIcons
+                  name="trash-can-outline"
+                  size={20}
+                  color={UI.accentDanger}
+                />
                 <Text
-                  style={[
-                    styles.textoMenuOpcion,
-                    { color: COLORES.rojoPeligro },
-                  ]}
+                  style={[styles.textoOpcionSheet, { color: UI.accentDanger }]}
                 >
-                  Eliminar Carpeta
+                  Eliminar carpeta
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.botonCancelarOpciones}
+                style={styles.btnCancelarSheet}
                 onPress={() => setOpcionesCarpetaId(null)}
               >
-                <Text style={styles.textoCancelarOpciones}>Cancelar</Text>
+                <Text style={styles.textoBtnCancelarSheet}>Cancelar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -572,50 +592,49 @@ export default function HomeScreen() {
           visible={modalEditarCarpetaVisible}
           onRequestClose={() => setModalEditarCarpetaVisible(false)}
         >
-          <View style={styles.modalOscuro}>
-            <View style={styles.cajaModal}>
-              <Text style={styles.tituloModal}>Renombrar Carpeta</Text>
+          <View style={styles.backdropModal}>
+            <View style={styles.cajaModalCentrada}>
+              <Text style={styles.tituloModalCentered}>Renombrar carpeta</Text>
               <TextInput
-                style={styles.inputModal}
-                placeholderTextColor="#888"
+                style={styles.inputModalBase}
                 value={nuevoNombreEdicionCarpeta}
                 onChangeText={setNuevoNombreEdicionCarpeta}
                 autoFocus={true}
               />
-              <View style={styles.filaBotones}>
+              <View style={styles.filaBotonesAccion}>
                 <TouchableOpacity
-                  style={styles.botonCancelar}
+                  style={styles.btnSecundarioMitad}
                   onPress={() => {
                     setModalEditarCarpetaVisible(false);
                     setCarpetaAEditarId(null);
                   }}
                 >
-                  <Text style={styles.textoCancelar}>Cancelar</Text>
+                  <Text style={styles.textoBtnSecundarioMitad}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.botonGuardar}
+                  style={styles.btnPrimarioMitad}
                   onPress={editarCarpeta}
                 >
-                  <Text style={styles.textoGuardar}>Guardar</Text>
+                  <Text style={styles.textoBtnPrimarioMitad}>Guardar</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </View>
         </Modal>
 
-        {/* MODAL OPCIONES RUTINA */}
+        {/* BOTTOM SHEET OPCIONES RUTINA */}
         <Modal
           animationType="fade"
           transparent={true}
           visible={!!opcionesRutinaSeleccionada}
           onRequestClose={() => setOpcionesRutinaSeleccionada(null)}
         >
-          <View style={styles.modalOscuroMenu}>
-            <View style={styles.cajaOpcionesMenu}>
-              <View style={styles.indicadorDrag} />
-              <Text style={styles.tituloOpciones}>Opciones de Rutina</Text>
+          <View style={styles.backdropModalSheet}>
+            <View style={styles.sheetModal}>
+              <View style={styles.handleSheet} />
+              <Text style={styles.tituloSheet}>Opciones de rutina</Text>
               <TouchableOpacity
-                style={styles.botonMenuOpcion}
+                style={styles.opcionFilaSheet}
                 onPress={() => {
                   setNuevoNombreEdicionRutina(
                     opcionesRutinaSeleccionada!.nombreRutina,
@@ -625,10 +644,15 @@ export default function HomeScreen() {
                   setModalEditarRutinaVisible(true);
                 }}
               >
-                <Text style={styles.textoMenuOpcion}>Renombrar Rutina</Text>
+                <MaterialCommunityIcons
+                  name="pencil-outline"
+                  size={20}
+                  color={UI.textPrimary}
+                />
+                <Text style={styles.textoOpcionSheet}>Renombrar rutina</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.botonMenuOpcion, { borderBottomWidth: 0 }]}
+                style={[styles.opcionFilaSheet, { borderBottomWidth: 0 }]}
                 onPress={() =>
                   confirmarEliminarRutina(
                     opcionesRutinaSeleccionada!.idCarpeta,
@@ -636,20 +660,22 @@ export default function HomeScreen() {
                   )
                 }
               >
+                <MaterialCommunityIcons
+                  name="trash-can-outline"
+                  size={20}
+                  color={UI.accentDanger}
+                />
                 <Text
-                  style={[
-                    styles.textoMenuOpcion,
-                    { color: COLORES.rojoPeligro },
-                  ]}
+                  style={[styles.textoOpcionSheet, { color: UI.accentDanger }]}
                 >
-                  Eliminar Rutina
+                  Eliminar rutina
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.botonCancelarOpciones}
+                style={styles.btnCancelarSheet}
                 onPress={() => setOpcionesRutinaSeleccionada(null)}
               >
-                <Text style={styles.textoCancelarOpciones}>Cancelar</Text>
+                <Text style={styles.textoBtnCancelarSheet}>Cancelar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -665,38 +691,37 @@ export default function HomeScreen() {
             setRutinaAEditar(null);
           }}
         >
-          <View style={styles.modalOscuro}>
-            <View style={styles.cajaModal}>
-              <Text style={styles.tituloModal}>Renombrar Rutina</Text>
+          <View style={styles.backdropModal}>
+            <View style={styles.cajaModalCentrada}>
+              <Text style={styles.tituloModalCentered}>Renombrar rutina</Text>
               <TextInput
-                style={styles.inputModal}
-                placeholderTextColor="#888"
+                style={styles.inputModalBase}
                 value={nuevoNombreEdicionRutina}
                 onChangeText={setNuevoNombreEdicionRutina}
                 autoFocus={true}
               />
-              <View style={styles.filaBotones}>
+              <View style={styles.filaBotonesAccion}>
                 <TouchableOpacity
-                  style={styles.botonCancelar}
+                  style={styles.btnSecundarioMitad}
                   onPress={() => {
                     setModalEditarRutinaVisible(false);
-                    setRutinaAEditar(null); // Limpiamos si cancela
+                    setRutinaAEditar(null);
                   }}
                 >
-                  <Text style={styles.textoCancelar}>Cancelar</Text>
+                  <Text style={styles.textoBtnSecundarioMitad}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.botonGuardar}
+                  style={styles.btnPrimarioMitad}
                   onPress={editarRutina}
                 >
-                  <Text style={styles.textoGuardar}>Guardar</Text>
+                  <Text style={styles.textoBtnPrimarioMitad}>Guardar</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </View>
         </Modal>
 
-        {/* --- NUEVO MODAL ELIMINAR (CUSTOM HEVY STYLE) --- */}
+        {/* MODAL CONFIRMAR ELIMINACIÓN */}
         <Modal
           animationType="fade"
           transparent={true}
@@ -706,54 +731,40 @@ export default function HomeScreen() {
             setItemAEliminar(null);
           }}
         >
-          <View style={styles.modalOscuro}>
-            <View style={styles.cajaModal}>
-              <Text style={styles.tituloModal}>
-                ELIMINAR{" "}
-                {itemAEliminar?.tipo === "carpeta" ? "CARPETA" : "RUTINA"}
+          <View style={styles.backdropModal}>
+            <View style={styles.cajaModalCentrada}>
+              <MaterialCommunityIcons
+                name="alert-circle-outline"
+                size={40}
+                color={UI.accentDanger}
+                style={{ alignSelf: "center", marginBottom: 12 }}
+              />
+              <Text style={styles.tituloModalCentered}>
+                Eliminar {itemAEliminar?.tipo}
               </Text>
-
-              <Text style={styles.textoDescripcionEliminar}>
-                ¿Seguro que querés eliminar{" "}
-                <Text style={{ fontWeight: "900", color: COLORES.textoBlanco }}>
-                  "{itemAEliminar?.nombreMostrar.toUpperCase()}"
-                </Text>
-                ?
-                {itemAEliminar?.tipo === "carpeta"
-                  ? "\nSe borrarán todas las rutinas adentro."
-                  : ""}
+              <Text style={styles.subtituloModalCentered}>
+                ¿Seguro que querés borrar "{itemAEliminar?.nombreMostrar}"?
+                {itemAEliminar?.tipo === "carpeta" &&
+                  "\nSe borrarán todas las rutinas adentro."}
               </Text>
-
-              <View style={styles.filaBotones}>
+              <View style={styles.filaBotonesAccion}>
                 <TouchableOpacity
-                  style={styles.botonCancelar}
+                  style={styles.btnSecundarioMitad}
                   onPress={() => {
                     setModalEliminarVisible(false);
                     setItemAEliminar(null);
                   }}
                 >
-                  <Text style={styles.textoCancelar}>NO, CANCELAR</Text>
+                  <Text style={styles.textoBtnSecundarioMitad}>Cancelar</Text>
                 </TouchableOpacity>
-
                 <TouchableOpacity
                   style={[
-                    styles.botonGuardar,
-                    {
-                      backgroundColor: "transparent",
-                      borderColor: COLORES.rojoPeligro,
-                      borderWidth: 1,
-                    },
+                    styles.btnPrimarioMitad,
+                    { backgroundColor: UI.accentDanger },
                   ]}
                   onPress={ejecutarEliminacion}
                 >
-                  <Text
-                    style={[
-                      styles.textoGuardar,
-                      { color: COLORES.rojoPeligro },
-                    ]}
-                  >
-                    SÍ, ELIMINAR
-                  </Text>
+                  <Text style={styles.textoBtnPrimarioMitad}>Eliminar</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -765,334 +776,248 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORES.fondoApp,
-    padding: 20,
-    paddingTop: 60,
-  },
+  container: { flex: 1, backgroundColor: UI.bgApp, paddingHorizontal: 16 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 30,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    paddingBottom: 15,
+    paddingBottom: 16,
+    marginBottom: 16,
   },
   tituloPrincipal: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: COLORES.textoBlanco,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+    fontSize: 24,
+    fontWeight: "800",
+    color: UI.textPrimary,
+    letterSpacing: -0.5,
   },
-  botonNuevaCarpetaCabecera: {
-    backgroundColor: "transparent",
+  btnNavCircular: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: COLORES.azulHevy,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  textoNuevaCarpetaCabecera: {
-    color: COLORES.azulHevy,
-    fontWeight: "900",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    borderColor: UI.borderSubtle,
   },
   textoVacio: {
-    color: COLORES.grisOscuro,
+    color: UI.textMuted,
     textAlign: "center",
     marginTop: 50,
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    fontSize: 14,
+    fontWeight: "500",
   },
   bloqueCarpeta: {
-    marginBottom: 25,
+    marginBottom: 20,
   },
   cabeceraCarpetaContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1c1c1e",
-    borderRadius: 16,
+    backgroundColor: UI.bgCard,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
-  cabeceraCarpetaTexto: {
+  cabeceraCarpetaToque: {
     flex: 1,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    padding: 20,
-  },
-  botonOpcionesCarpeta: {
-    padding: 20,
-    paddingLeft: 5,
+    padding: 16,
+    gap: 12,
   },
   textoCarpeta: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+    flex: 1,
+    color: UI.textPrimary,
+    fontSize: 16,
+    fontWeight: "700",
   },
-  iconoExpandir: {
-    color: COLORES.grisOscuro,
-    fontSize: 12,
-  },
-  iconoOpcionesVertical: {
-    color: COLORES.grisClaro,
-    fontSize: 18,
-    fontWeight: "bold",
+  botonOpcionesCarpeta: {
+    padding: 16,
   },
   contenedorRutinas: {
-    marginTop: 15,
-    paddingLeft: 15,
-    borderLeftWidth: 2,
-    borderLeftColor: "rgba(255,255,255,0.05)",
-    marginLeft: 10,
+    marginTop: 8,
+    paddingLeft: 22,
   },
   itemRutinaContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "transparent",
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    marginBottom: 8,
+    marginBottom: 4,
   },
-  itemRutinaBotonCentral: {
+  itemRutinaToque: {
     flex: 1,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 15,
-    paddingHorizontal: 10,
-  },
-  botonOpcionesRutina: {
-    padding: 15,
-    paddingLeft: 5,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    gap: 10,
   },
   textoRutina: {
-    color: COLORES.textoBlanco,
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    color: UI.textSecondary,
+    fontSize: 15,
+    fontWeight: "500",
   },
-  iconoEntrar: {
-    color: COLORES.grisOscuro,
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  iconoOpcionesVerticalRutina: {
-    color: COLORES.grisClaro,
-    fontSize: 18,
-    fontWeight: "bold",
+  botonOpcionesRutina: {
+    padding: 12,
   },
   botonNuevaRutina: {
-    padding: 15,
-    borderRadius: 20,
-    borderStyle: "dashed",
-    borderWidth: 1,
-    borderColor: COLORES.grisOscuro,
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 15,
-    marginBottom: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    gap: 8,
+    marginTop: 4,
   },
   textoNuevaRutina: {
-    color: COLORES.grisClaro,
-    fontSize: 11,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    color: UI.textSecondary,
+    fontSize: 13,
+    fontWeight: "600",
   },
   botonEliminarSwipeCarpeta: {
-    backgroundColor: COLORES.rojoPeligro,
+    backgroundColor: UI.accentDanger,
     justifyContent: "center",
     alignItems: "center",
-    width: 80,
-    borderRadius: 16,
+    width: 70,
+    borderRadius: 14,
     marginLeft: 10,
   },
   botonEliminarSwipeRutina: {
-    backgroundColor: COLORES.rojoPeligro,
+    backgroundColor: UI.accentDanger,
     justifyContent: "center",
     alignItems: "center",
-    width: 80,
+    width: 60,
     marginLeft: 10,
-    marginBottom: 8,
-    borderRadius: 12,
+    borderRadius: 10,
+    marginVertical: 4,
   },
-  textoEliminarSwipe: {
-    color: COLORES.textoBlanco,
-    fontWeight: "900",
-    fontSize: 11,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  modalOscuro: {
+  backdropModal: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.85)",
+    backgroundColor: "rgba(0,0,0,0.8)",
   },
-  cajaModal: {
-    backgroundColor: "#1c1c1e",
+  cajaModalCentrada: {
+    backgroundColor: UI.bgCard,
     width: "85%",
-    borderRadius: 24,
-    padding: 25,
+    borderRadius: 20,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
-  tituloModal: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    fontWeight: "900",
-    marginBottom: 20,
-    textTransform: "uppercase",
-    textAlign: "center",
-    letterSpacing: 1.5,
-  },
-  tituloModalBienvenida: {
-    color: COLORES.textoBlanco,
+  tituloModalCentered: {
+    color: UI.textPrimary,
     fontSize: 18,
-    fontWeight: "900",
-    marginBottom: 15,
+    fontWeight: "700",
+    marginBottom: 10,
     textAlign: "center",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
   },
-  textoSubtituloBienvenida: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 25,
+  subtituloModalCentered: {
+    color: UI.textSecondary,
+    fontSize: 14,
     textAlign: "center",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  textoDescripcionEliminar: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    textAlign: "center",
+    marginBottom: 20,
     lineHeight: 20,
-    marginBottom: 25,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
   },
-  inputModal: {
-    backgroundColor: "#121212",
-    color: COLORES.textoBlanco,
-    padding: 15,
+  inputModalBase: {
+    backgroundColor: UI.bgInput,
+    color: UI.textPrimary,
+    padding: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    fontSize: 14,
-    marginBottom: 25,
+    borderColor: UI.borderSubtle,
+    fontSize: 15,
+    marginBottom: 24,
   },
-  filaBotones: {
+  filaBotonesAccion: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: 12,
   },
-  botonCancelar: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: COLORES.grisOscuro,
+  btnSecundarioMitad: {
     flex: 1,
     paddingVertical: 14,
-    borderRadius: 20,
+    borderRadius: 12,
+    backgroundColor: UI.bgInput,
     alignItems: "center",
-    marginRight: 10,
   },
-  textoCancelar: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  textoBtnSecundarioMitad: {
+    color: UI.textSecondary,
+    fontSize: 14,
+    fontWeight: "600",
   },
-  botonGuardar: {
-    backgroundColor: COLORES.azulHevy,
+  btnPrimarioMitad: {
     flex: 1,
     paddingVertical: 14,
-    borderRadius: 20,
+    borderRadius: 12,
+    backgroundColor: UI.accentPrimary,
     alignItems: "center",
   },
-  botonGuardarBienvenida: {
-    backgroundColor: COLORES.azulHevy,
-    paddingVertical: 15,
-    borderRadius: 20,
+  textoBtnPrimarioMitad: {
+    color: "#FFF",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  btnPrimarioFull: {
+    backgroundColor: UI.accentPrimary,
+    paddingVertical: 14,
+    borderRadius: 12,
     alignItems: "center",
   },
-  textoGuardar: {
-    color: COLORES.textoBlanco,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  textoBtnPrimarioFull: {
+    color: "#FFF",
+    fontSize: 15,
+    fontWeight: "700",
   },
-  modalOscuroMenu: {
+  backdropModalSheet: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.85)",
+    backgroundColor: "rgba(0,0,0,0.75)",
   },
-  cajaOpcionesMenu: {
-    backgroundColor: "#1c1c1e",
-    width: "100%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 25,
-    paddingBottom: 40,
+  sheetModal: {
+    backgroundColor: UI.bgCard,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    paddingBottom: 36,
+    borderTopWidth: 1,
+    borderTopColor: UI.borderSubtle,
   },
-  indicadorDrag: {
-    width: 40,
+  handleSheet: {
+    width: 36,
     height: 4,
-    backgroundColor: COLORES.grisOscuro,
     borderRadius: 2,
+    backgroundColor: UI.borderSubtle,
     alignSelf: "center",
-    marginBottom: 25,
+    marginBottom: 16,
   },
-  tituloOpciones: {
-    color: COLORES.textoBlanco,
-    fontSize: 13,
-    fontWeight: "900",
+  tituloSheet: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: UI.textPrimary,
     textAlign: "center",
-    textTransform: "uppercase",
-    marginBottom: 25,
-    letterSpacing: 1.5,
+    marginBottom: 20,
   },
-  botonMenuOpcion: {
+  opcionFilaSheet: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 18,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    borderBottomColor: UI.borderSubtle,
+    gap: 12,
   },
-  textoMenuIcono: {
-    fontSize: 18,
-    marginRight: 15,
+  textoOpcionSheet: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: UI.textPrimary,
   },
-  textoMenuOpcion: {
-    color: COLORES.textoBlanco,
-    fontSize: 13,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  botonCancelarOpciones: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: COLORES.grisOscuro,
-    padding: 15,
-    borderRadius: 20,
+  btnCancelarSheet: {
+    marginTop: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: UI.bgInput,
     alignItems: "center",
-    marginTop: 25,
   },
-  textoCancelarOpciones: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  textoBtnCancelarSheet: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: UI.textSecondary,
   },
 });

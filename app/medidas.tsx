@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Alert,
   Modal,
@@ -11,25 +13,35 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { COLORES } from "../colores";
+
+const UI = {
+  bgApp: "#09090B",
+  bgCard: "#131317",
+  bgInput: "#1C1C22",
+  borderSubtle: "#23232C",
+  accentPrimary: "#3B82F6",
+  accentDanger: "#EF4444",
+  textPrimary: "#F4F4F5",
+  textSecondary: "#A1A1AA",
+  textMuted: "#52525B",
+};
 
 export default function PantallaMedidas() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [historialMedidas, setHistorialMedidas] = useState<any[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
 
-  // --- NUEVOS ESTADOS PARA EL GÉNERO ---
   const [genero, setGenero] = useState<string | null>(null);
   const [modalGeneroVisible, setModalGeneroVisible] = useState(false);
 
-  // Estados para el formulario
   const [peso, setPeso] = useState("");
   const [pecho, setPecho] = useState("");
   const [brazos, setBrazos] = useState("");
   const [cintura, setCintura] = useState("");
   const [piernas, setPiernas] = useState("");
-  const [gluteos, setGluteos] = useState(""); // Nuevo estado
+  const [gluteos, setGluteos] = useState("");
 
   useEffect(() => {
     cargarDatosIniciales();
@@ -37,18 +49,13 @@ export default function PantallaMedidas() {
 
   const cargarDatosIniciales = async () => {
     try {
-      // 1. Cargamos el historial de medidas
       const datos = await AsyncStorage.getItem("@historial_medidas");
-      if (datos !== null) {
-        setHistorialMedidas(JSON.parse(datos));
-      }
+      if (datos !== null) setHistorialMedidas(JSON.parse(datos));
 
-      // 2. Revisamos si ya eligió género alguna vez
       const generoGuardado = await AsyncStorage.getItem("@genero_usuario");
       if (generoGuardado) {
         setGenero(generoGuardado);
       } else {
-        // Si no hay género guardado, abrimos la pregunta
         setModalGeneroVisible(true);
       }
     } catch (error) {
@@ -62,13 +69,13 @@ export default function PantallaMedidas() {
       setGenero(seleccion);
       setModalGeneroVisible(false);
     } catch (error) {
-      console.error("Error guardando género:", error);
+      console.error(error);
     }
   };
 
   const guardarNuevaMedida = async () => {
     if (!peso && !pecho && !brazos && !cintura && !piernas && !gluteos) {
-      Alert.alert("Error", "Completá al menos una medida para guardar.");
+      Alert.alert("Campos vacíos", "Ingresá al menos una medida.");
       return;
     }
 
@@ -85,11 +92,10 @@ export default function PantallaMedidas() {
         brazos: brazos ? `${brazos} cm` : "-",
         cintura: cintura ? `${cintura} cm` : "-",
         piernas: piernas ? `${piernas} cm` : "-",
-        gluteos: gluteos ? `${gluteos} cm` : "-", // Siempre lo guardamos, pero lo mostramos condicionado
+        gluteos: gluteos ? `${gluteos} cm` : "-",
       },
     };
 
-    // Agregamos la nueva medida al principio de la lista
     const nuevoHistorial = [nuevaMedida, ...historialMedidas];
     setHistorialMedidas(nuevoHistorial);
 
@@ -102,7 +108,6 @@ export default function PantallaMedidas() {
       console.error(error);
     }
 
-    // Limpiamos los campos y cerramos el modal
     setPeso("");
     setPecho("");
     setBrazos("");
@@ -113,69 +118,95 @@ export default function PantallaMedidas() {
   };
 
   const eliminarMedida = (id: string) => {
-    Alert.alert(
-      "Eliminar registro",
-      "¿Querés borrar estas medidas de tu historial?",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: async () => {
-            const nuevoHistorial = historialMedidas.filter((m) => m.id !== id);
-            setHistorialMedidas(nuevoHistorial);
-            try {
-              await AsyncStorage.setItem(
-                "@historial_medidas",
-                JSON.stringify(nuevoHistorial),
-              );
-            } catch (error) {
-              console.error(error);
-            }
-          },
+    Alert.alert("Eliminar registro", "¿Borrar permanentemente estas medidas?", [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: async () => {
+          const nuevoHistorial = historialMedidas.filter((m) => m.id !== id);
+          setHistorialMedidas(nuevoHistorial);
+          try {
+            await AsyncStorage.setItem(
+              "@historial_medidas",
+              JSON.stringify(nuevoHistorial),
+            );
+          } catch (error) {
+            console.error(error);
+          }
         },
-      ],
-    );
+      },
+    ]);
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}>
       <Stack.Screen options={{ headerShown: false }} />
+
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.botonAtrasCabecera}
+          style={styles.btnNavCircular}
         >
-          <Text style={styles.iconoAtras}>˅</Text>
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={26}
+            color={UI.textPrimary}
+          />
         </TouchableOpacity>
         <Text style={styles.tituloPrincipal}>Medidas</Text>
         <TouchableOpacity
+          style={styles.btnNavCircular}
           onPress={() => setModalVisible(true)}
-          style={styles.botonAgregarHeader}
         >
-          <Text style={styles.textoAgregarHeader}>+</Text>
+          <MaterialCommunityIcons
+            name="plus"
+            size={22}
+            color={UI.textPrimary}
+          />
         </TouchableOpacity>
       </View>
 
-      {/* LISTA HISTÓRICA */}
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        showsVerticalScrollIndicator={false}
+      >
         {historialMedidas.length === 0 ? (
           <View style={styles.estadoVacio}>
-            <Text style={styles.textoVacio}>
-              No tenés medidas guardadas todavía.
-            </Text>
+            <MaterialCommunityIcons
+              name="tape-measure"
+              size={48}
+              color={UI.borderSubtle}
+              style={{ marginBottom: 16 }}
+            />
+            <Text style={styles.textoVacio}>No hay registros todavía.</Text>
             <Text style={styles.textoVacioSecundario}>
-              Tocá el "+" arriba a la derecha para empezar a registrar tu
-              progreso.
+              Tocá el "+" arriba para añadir tu progreso corporal.
             </Text>
           </View>
         ) : (
           historialMedidas.map((registro) => (
             <View key={registro.id} style={styles.tarjetaMedida}>
               <View style={styles.cabeceraTarjeta}>
-                <Text style={styles.fechaTexto}>📅 {registro.fecha}</Text>
-                <TouchableOpacity onPress={() => eliminarMedida(registro.id)}>
-                  <Text style={styles.textoEliminar}>ELIMINAR</Text>
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                >
+                  <MaterialCommunityIcons
+                    name="calendar-blank"
+                    size={16}
+                    color={UI.accentPrimary}
+                  />
+                  <Text style={styles.fechaTexto}>{registro.fecha}</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.btnEliminar}
+                  onPress={() => eliminarMedida(registro.id)}
+                >
+                  <MaterialCommunityIcons
+                    name="trash-can-outline"
+                    size={20}
+                    color={UI.textMuted}
+                  />
                 </TouchableOpacity>
               </View>
 
@@ -203,8 +234,6 @@ export default function PantallaMedidas() {
                   <Text style={styles.labelDato}>Piernas</Text>
                   <Text style={styles.valorDato}>{registro.datos.piernas}</Text>
                 </View>
-
-                {/* MAGIA ACÁ: Si es Mujer, mostramos glúteos. Si no, dejamos el hueco para que no se rompa el diseño */}
                 {genero === "Mujer" ? (
                   <View style={styles.cajaDato}>
                     <Text style={styles.labelDato}>Glúteos</Text>
@@ -221,140 +250,121 @@ export default function PantallaMedidas() {
         )}
       </ScrollView>
 
-      {/* MODAL PARA PREGUNTAR EL GÉNERO (PRIMERA VEZ) */}
+      {/* MODAL GÉNERO INICIAL */}
       <Modal
         animationType="fade"
         transparent={true}
         visible={modalGeneroVisible}
-        onRequestClose={() => {}} // No dejamos que lo cierre sin elegir
       >
-        <View style={styles.modalOscuroCentro}>
-          <View style={styles.cajaModalCentro}>
+        <View style={styles.backdropModal}>
+          <View style={styles.cajaModal}>
             <Text style={styles.tituloModal}>Perfil Físico</Text>
-            <Text style={styles.textoSubtituloBienvenida}>
-              Seleccioná un género para personalizar los músculos a medir.
-              Podrás cambiarlo después desde la configuración.
+            <Text style={styles.subtituloModal}>
+              Seleccioná para adaptar los músculos a medir. (Podés cambiarlo
+              luego).
             </Text>
-
             <View style={styles.filaBotonesGenero}>
               <TouchableOpacity
-                style={styles.botonSeleccionGenero}
+                style={styles.btnSeleccionGenero}
                 onPress={() => guardarGeneroElegido("Hombre")}
               >
-                <Text style={styles.iconoGenero}>👨🏻</Text>
-                <Text style={styles.textoGuardar}>HOMBRE</Text>
+                <MaterialCommunityIcons
+                  name="gender-male"
+                  size={32}
+                  color={UI.textSecondary}
+                  style={{ marginBottom: 8 }}
+                />
+                <Text style={styles.textoGeneroBtn}>Hombre</Text>
               </TouchableOpacity>
-
               <TouchableOpacity
-                style={styles.botonSeleccionGenero}
+                style={styles.btnSeleccionGenero}
                 onPress={() => guardarGeneroElegido("Mujer")}
               >
-                <Text style={styles.iconoGenero}>👩🏻</Text>
-                <Text style={styles.textoGuardar}>MUJER</Text>
+                <MaterialCommunityIcons
+                  name="gender-female"
+                  size={32}
+                  color={UI.textSecondary}
+                  style={{ marginBottom: 8 }}
+                />
+                <Text style={styles.textoGeneroBtn}>Mujer</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* MODAL PARA AGREGAR NUEVAS MEDIDAS */}
+      {/* MODAL AGREGAR MEDIDAS */}
       <Modal
         animationType="slide"
         transparent={true}
         visible={modalVisible}
         onRequestClose={() => setModalVisible(false)}
       >
-        <View style={styles.modalOscuro}>
-          <View style={styles.cajaModal}>
-            <Text style={styles.tituloModal}>Registrar Medidas</Text>
+        <View style={styles.backdropModalSheet}>
+          <View style={styles.sheetModal}>
+            <View style={styles.handleSheet} />
+            <Text style={styles.tituloSheet}>Registrar medidas</Text>
 
-            <View style={styles.filaInput}>
-              <Text style={styles.labelInput}>Peso (kg)</Text>
-              <TextInput
-                style={styles.inputFormulario}
-                placeholder="Ej: 80"
-                placeholderTextColor="#888"
-                keyboardType="numeric"
-                value={peso}
-                onChangeText={setPeso}
-              />
-            </View>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 20 }}
+            >
+              {[
+                { label: "Peso", val: peso, set: setPeso, suffix: "kg" },
+                { label: "Pecho", val: pecho, set: setPecho, suffix: "cm" },
+                { label: "Brazos", val: brazos, set: setBrazos, suffix: "cm" },
+                {
+                  label: "Cintura",
+                  val: cintura,
+                  set: setCintura,
+                  suffix: "cm",
+                },
+                {
+                  label: "Piernas",
+                  val: piernas,
+                  set: setPiernas,
+                  suffix: "cm",
+                },
+                ...(genero === "Mujer"
+                  ? [
+                      {
+                        label: "Glúteos",
+                        val: gluteos,
+                        set: setGluteos,
+                        suffix: "cm",
+                      },
+                    ]
+                  : []),
+              ].map((item, index) => (
+                <View key={index} style={styles.filaInput}>
+                  <Text style={styles.labelInput}>{item.label}</Text>
+                  <View style={styles.inputWrapper}>
+                    <TextInput
+                      style={styles.inputFormulario}
+                      placeholder="0"
+                      placeholderTextColor={UI.textMuted}
+                      keyboardType="numeric"
+                      value={item.val}
+                      onChangeText={item.set}
+                    />
+                    <Text style={styles.sufijoInput}>{item.suffix}</Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
 
-            <View style={styles.filaInput}>
-              <Text style={styles.labelInput}>Pecho (cm)</Text>
-              <TextInput
-                style={styles.inputFormulario}
-                placeholder="Ej: 105"
-                placeholderTextColor="#888"
-                keyboardType="numeric"
-                value={pecho}
-                onChangeText={setPecho}
-              />
-            </View>
-
-            <View style={styles.filaInput}>
-              <Text style={styles.labelInput}>Brazos (cm)</Text>
-              <TextInput
-                style={styles.inputFormulario}
-                placeholder="Ej: 40"
-                placeholderTextColor="#888"
-                keyboardType="numeric"
-                value={brazos}
-                onChangeText={setBrazos}
-              />
-            </View>
-
-            <View style={styles.filaInput}>
-              <Text style={styles.labelInput}>Cintura (cm)</Text>
-              <TextInput
-                style={styles.inputFormulario}
-                placeholder="Ej: 85"
-                placeholderTextColor="#888"
-                keyboardType="numeric"
-                value={cintura}
-                onChangeText={setCintura}
-              />
-            </View>
-
-            <View style={styles.filaInput}>
-              <Text style={styles.labelInput}>Piernas (cm)</Text>
-              <TextInput
-                style={styles.inputFormulario}
-                placeholder="Ej: 60"
-                placeholderTextColor="#888"
-                keyboardType="numeric"
-                value={piernas}
-                onChangeText={setPiernas}
-              />
-            </View>
-
-            {/* APARECE SÓLO SI ELIGIÓ MUJER */}
-            {genero === "Mujer" && (
-              <View style={styles.filaInput}>
-                <Text style={styles.labelInput}>Glúteos (cm)</Text>
-                <TextInput
-                  style={styles.inputFormulario}
-                  placeholder="Ej: 100"
-                  placeholderTextColor="#888"
-                  keyboardType="numeric"
-                  value={gluteos}
-                  onChangeText={setGluteos}
-                />
-              </View>
-            )}
-
-            <View style={styles.filaBotones}>
+            <View style={styles.filaBotonesAccion}>
               <TouchableOpacity
-                style={styles.botonCancelar}
+                style={styles.btnSecundarioMitad}
                 onPress={() => setModalVisible(false)}
               >
-                <Text style={styles.textoCancelar}>Cancelar</Text>
+                <Text style={styles.textoBtnSecundarioMitad}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.botonGuardar}
+                style={styles.btnPrimarioMitad}
                 onPress={guardarNuevaMedida}
               >
-                <Text style={styles.textoGuardar}>Guardar</Text>
+                <Text style={styles.textoBtnPrimarioMitad}>Guardar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -365,228 +375,204 @@ export default function PantallaMedidas() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORES.fondoApp, paddingTop: 40 },
+  container: { flex: 1, backgroundColor: UI.bgApp, paddingHorizontal: 16 },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    justifyContent: "space-between",
+    paddingBottom: 16,
+    marginBottom: 16,
   },
-  botonAtrasCabecera: { padding: 10, marginLeft: -10 },
-  iconoAtras: {
-    color: COLORES.textoBlanco,
-    fontSize: 24,
-    fontWeight: "bold",
-    transform: [{ rotate: "90deg" }],
+  btnNavCircular: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
   tituloPrincipal: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: COLORES.textoBlanco,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-  },
-  botonAgregarHeader: { paddingHorizontal: 10 },
-  textoAgregarHeader: {
-    color: COLORES.azulHevy,
-    fontSize: 32,
-    fontWeight: "400",
-    marginTop: -4,
-  },
-
-  scrollContainer: { padding: 20, paddingBottom: 100 },
-
-  estadoVacio: { alignItems: "center", marginTop: 50, paddingHorizontal: 20 },
-  textoVacio: {
-    color: COLORES.textoBlanco,
     fontSize: 16,
-    fontWeight: "900",
-    textAlign: "center",
-    marginBottom: 10,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    fontWeight: "700",
+    color: UI.textPrimary,
+  },
+  scrollContainer: { paddingBottom: 100 },
+  estadoVacio: { alignItems: "center", marginTop: 80, paddingHorizontal: 20 },
+  textoVacio: {
+    color: UI.textPrimary,
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 8,
   },
   textoVacioSecundario: {
-    color: COLORES.grisOscuro,
+    color: UI.textSecondary,
     fontSize: 13,
     textAlign: "center",
-    fontWeight: "600",
+    lineHeight: 20,
   },
-
   tarjetaMedida: {
-    backgroundColor: "#1c1c1e",
-    padding: 20,
+    backgroundColor: UI.bgCard,
+    padding: 16,
     borderRadius: 16,
-    marginBottom: 20,
+    marginBottom: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
+    borderColor: UI.borderSubtle,
   },
   cabeceraTarjeta: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 15,
+    marginBottom: 16,
+    paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    paddingBottom: 15,
+    borderBottomColor: UI.borderSubtle,
   },
-  fechaTexto: {
-    color: COLORES.azulHevy,
-    fontSize: 14,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  textoEliminar: {
-    color: COLORES.rojoPeligro,
-    fontWeight: "bold",
-    fontSize: 11,
-    letterSpacing: 1,
-  },
-
+  fechaTexto: { color: UI.textPrimary, fontSize: 14, fontWeight: "600" },
+  btnEliminar: { padding: 4, backgroundColor: UI.bgInput, borderRadius: 8 },
   filaDatos: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 15,
+    marginBottom: 16,
   },
   cajaDato: { flex: 1, alignItems: "center" },
   labelDato: {
-    color: COLORES.grisOscuro,
-    fontSize: 10,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 6,
+    color: UI.textMuted,
+    fontSize: 11,
+    fontWeight: "600",
+    marginBottom: 4,
   },
-  valorDato: { color: COLORES.textoBlanco, fontSize: 18, fontWeight: "bold" },
-
-  modalOscuro: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.85)",
+  valorDato: {
+    color: UI.textPrimary,
+    fontSize: 15,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
   },
-  modalOscuroCentro: {
+  backdropModal: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.85)",
+    backgroundColor: "rgba(0,0,0,0.8)",
+  },
+  backdropModalSheet: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(0,0,0,0.75)",
   },
   cajaModal: {
-    backgroundColor: "#1c1c1e",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 25,
-    paddingBottom: 50,
-  },
-  cajaModalCentro: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: UI.bgCard,
     width: "85%",
-    borderRadius: 24,
-    padding: 30,
+    borderRadius: 20,
+    padding: 24,
     borderWidth: 1,
-    borderColor: COLORES.grisBorde,
+    borderColor: UI.borderSubtle,
+  },
+  sheetModal: {
+    backgroundColor: UI.bgCard,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    paddingBottom: 36,
+    borderTopWidth: 1,
+    borderTopColor: UI.borderSubtle,
+    maxHeight: "90%",
+  },
+  handleSheet: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: UI.borderSubtle,
+    alignSelf: "center",
+    marginBottom: 16,
   },
   tituloModal: {
-    color: COLORES.textoBlanco,
+    color: UI.textPrimary,
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 10,
+    textAlign: "center",
+  },
+  tituloSheet: {
+    color: UI.textPrimary,
     fontSize: 16,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-    marginBottom: 15,
+    fontWeight: "700",
+    marginBottom: 20,
     textAlign: "center",
   },
-  textoSubtituloBienvenida: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 30,
+  subtituloModal: {
+    color: UI.textSecondary,
+    fontSize: 13,
     textAlign: "center",
-    lineHeight: 18,
+    marginBottom: 24,
+    lineHeight: 20,
   },
-
-  filaBotonesGenero: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 15,
-  },
-  botonSeleccionGenero: {
+  filaBotonesGenero: { flexDirection: "row", gap: 12 },
+  btnSeleccionGenero: {
     flex: 1,
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: COLORES.azulHevy,
-    paddingVertical: 20,
+    backgroundColor: UI.bgInput,
+    paddingVertical: 24,
     borderRadius: 16,
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
-  iconoGenero: {
-    fontSize: 32,
-    marginBottom: 10,
-  },
-
+  textoGeneroBtn: { color: UI.textPrimary, fontWeight: "600", fontSize: 14 },
   filaInput: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 20,
+    marginBottom: 16,
   },
   labelInput: {
-    color: COLORES.grisClaro,
-    fontSize: 11,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    color: UI.textSecondary,
+    fontSize: 14,
+    fontWeight: "500",
     width: "35%",
   },
-  inputFormulario: {
-    backgroundColor: "#121212",
-    color: COLORES.textoBlanco,
-    padding: 15,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
-    fontSize: 14,
-    width: "60%",
-    textAlign: "center",
-  },
-
-  filaBotones: {
+  inputWrapper: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 10,
-  },
-  botonCancelar: {
-    flex: 1,
-    backgroundColor: "transparent",
+    alignItems: "center",
+    width: "55%",
+    backgroundColor: UI.bgInput,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    paddingVertical: 15,
-    borderRadius: 20,
-    marginRight: 10,
-    alignItems: "center",
+    borderColor: UI.borderSubtle,
+    paddingHorizontal: 12,
   },
-  textoCancelar: {
-    color: COLORES.grisClaro,
-    fontWeight: "900",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  botonGuardar: {
+  inputFormulario: {
     flex: 1,
-    backgroundColor: COLORES.azulHevy,
-    paddingVertical: 15,
-    borderRadius: 20,
-    marginLeft: 10,
+    color: UI.textPrimary,
+    paddingVertical: 12,
+    fontSize: 15,
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
+  sufijoInput: {
+    color: UI.textMuted,
+    fontSize: 13,
+    fontWeight: "600",
+    marginLeft: 4,
+  },
+  filaBotonesAccion: { flexDirection: "row", gap: 12, marginTop: 10 },
+  btnSecundarioMitad: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: UI.bgInput,
     alignItems: "center",
   },
-  textoGuardar: {
-    color: COLORES.textoBlanco,
-    fontWeight: "900",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  textoBtnSecundarioMitad: {
+    color: UI.textSecondary,
+    fontSize: 14,
+    fontWeight: "600",
   },
+  btnPrimarioMitad: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: UI.accentPrimary,
+    alignItems: "center",
+  },
+  textoBtnPrimarioMitad: { color: "#FFF", fontSize: 14, fontWeight: "600" },
 });

@@ -1,8 +1,8 @@
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import Feather from "@expo/vector-icons/Feather";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Modal,
   ScrollView,
@@ -13,27 +13,36 @@ import {
   View,
 } from "react-native";
 import { LineChart } from "react-native-gifted-charts";
-import { COLORES } from "../../colores";
+
+const UI = {
+  bgApp: "#09090B",
+  bgCard: "#131317",
+  bgInput: "#1C1C22",
+  bgPill: "#1F1F27",
+  borderSubtle: "#23232C",
+  accentPrimary: "#3B82F6",
+  textPrimary: "#F4F4F5",
+  textSecondary: "#A1A1AA",
+  textMuted: "#52525B",
+};
 
 export default function PantallaPerfil() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
   const [estadisticas, setEstadisticas] = useState({
     entrenos: 0,
     volumenTotal: 0,
     tiempoTotalSegundos: 0,
   });
 
-  // ESTADOS DEL PERFIL
   const [nombreUsuario, setNombreUsuario] = useState("Atleta");
   const [generoUsuario, setGeneroUsuario] = useState<string | null>(null);
 
-  // ESTADOS DE LA CONFIGURACIÓN (MODAL)
   const [modalConfigVisible, setModalConfigVisible] = useState(false);
   const [inputNombre, setInputNombre] = useState("");
   const [inputGenero, setInputGenero] = useState<string | null>(null);
-
   const [filtroGrafico, setFiltroGrafico] = useState("Volumen");
-
-  const router = useRouter();
 
   useFocusEffect(
     useCallback(() => {
@@ -42,7 +51,6 @@ export default function PantallaPerfil() {
     }, []),
   );
 
-  // CARGAMOS NOMBRE Y GÉNERO
   const cargarDatosPerfil = async () => {
     try {
       const nombreGuardado = await AsyncStorage.getItem("@nombre_usuario");
@@ -51,7 +59,7 @@ export default function PantallaPerfil() {
       const generoGuardado = await AsyncStorage.getItem("@genero_usuario");
       if (generoGuardado) setGeneroUsuario(generoGuardado);
     } catch (error) {
-      console.error("Error al cargar datos del perfil:", error);
+      console.error(error);
     }
   };
 
@@ -60,15 +68,12 @@ export default function PantallaPerfil() {
       const datos = await AsyncStorage.getItem("@historial_entrenamientos");
       if (datos !== null) {
         const historial = JSON.parse(datos);
-
         let volTotal = 0;
         let tiempoTotal = 0;
-
         historial.forEach((sesion: any) => {
           volTotal += sesion.volumen || 0;
           tiempoTotal += sesion.tiempo || 0;
         });
-
         setEstadisticas({
           entrenos: historial.length,
           volumenTotal: volTotal,
@@ -87,14 +92,12 @@ export default function PantallaPerfil() {
     return `${minutos}m`;
   };
 
-  // ABRIR CONFIGURACIÓN (Carga los datos actuales en el formulario)
   const abrirConfiguracion = () => {
     setInputNombre(nombreUsuario);
     setInputGenero(generoUsuario);
     setModalConfigVisible(true);
   };
 
-  // GUARDAR CONFIGURACIÓN EN MEMORIA
   const guardarConfiguracion = async () => {
     try {
       if (inputNombre.trim() !== "") {
@@ -107,31 +110,30 @@ export default function PantallaPerfil() {
       }
       setModalConfigVisible(false);
     } catch (error) {
-      console.error("Error al guardar configuración:", error);
+      console.error(error);
     }
   };
 
-  // MOCK DATA: Últimos 5 entrenamientos
   const datosVolumen = [
-    { value: 4500, label: "Lun" },
-    { value: 5200, label: "Mié" },
-    { value: 4800, label: "Vie" },
-    { value: 6100, label: "Sáb" },
-    { value: 5900, label: "Dom" },
+    { value: 4500, label: "L" },
+    { value: 5200, label: "M" },
+    { value: 4800, label: "V" },
+    { value: 6100, label: "S" },
+    { value: 5900, label: "D" },
   ];
   const datosDuracion = [
-    { value: 45, label: "Lun" },
-    { value: 60, label: "Mié" },
-    { value: 55, label: "Vie" },
-    { value: 70, label: "Sáb" },
-    { value: 65, label: "Dom" },
+    { value: 45, label: "L" },
+    { value: 60, label: "M" },
+    { value: 55, label: "V" },
+    { value: 70, label: "S" },
+    { value: 65, label: "D" },
   ];
   const datosRepeticiones = [
-    { value: 120, label: "Lun" },
-    { value: 140, label: "Mié" },
-    { value: 130, label: "Vie" },
-    { value: 160, label: "Sáb" },
-    { value: 150, label: "Dom" },
+    { value: 120, label: "L" },
+    { value: 140, label: "M" },
+    { value: 130, label: "V" },
+    { value: 160, label: "S" },
+    { value: 150, label: "D" },
   ];
 
   const datosGrafico =
@@ -143,10 +145,9 @@ export default function PantallaPerfil() {
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}
       contentContainerStyle={{ paddingBottom: 120 }}
     >
-      {/* CABECERA ESTILO TÉCNICO CON ENGRANAJE */}
       <View style={styles.cabeceraPerfil}>
         <View style={styles.avatarContainer}>
           <Text style={styles.avatarTexto}>
@@ -154,104 +155,115 @@ export default function PantallaPerfil() {
           </Text>
         </View>
         <View style={styles.infoUsuario}>
-          <Text style={styles.nombreUsuario}>{nombreUsuario}</Text>
-          <View style={styles.filaEstadisticasTop}>
-            <View style={styles.cajaTop}>
-              <Text style={styles.labelTop}>Entrenos Registrados</Text>
-              <Text style={styles.valorTop}>{estadisticas.entrenos}</Text>
-            </View>
+          <Text style={styles.nombreUsuario} numberOfLines={1}>
+            {nombreUsuario}
+          </Text>
+          <View style={styles.filaTop}>
+            <Text style={styles.labelTop}>Entrenos</Text>
+            <Text style={styles.valorTop}>{estadisticas.entrenos}</Text>
           </View>
         </View>
         <TouchableOpacity
           style={styles.botonEngranaje}
           onPress={abrirConfiguracion}
         >
-          <Feather name="settings" size={24} color="white" />
+          <MaterialCommunityIcons
+            name="cog-outline"
+            size={24}
+            color={UI.textSecondary}
+          />
         </TouchableOpacity>
       </View>
 
-      {/* SECCIÓN RESUMEN */}
-      <Text style={styles.tituloSeccion}>Resumen Histórico</Text>
+      <Text style={styles.tituloSeccion}>Rendimiento</Text>
 
-      <View style={styles.contenedorGrafico}>
-        <LineChart
-          data={datosGrafico}
-          curved
-          areaChart
-          color={COLORES.azulHevy}
-          thickness={3}
-          startFillColor={COLORES.azulHevy}
-          startOpacity={0.4}
-          endFillColor="transparent"
-          endOpacity={0}
-          dataPointsColor={COLORES.azulHevy}
-          dataPointsRadius={4}
-          yAxisThickness={0}
-          xAxisThickness={1}
-          xAxisColor={COLORES.grisBorde}
-          rulesColor="rgba(255,255,255,0.05)"
-          rulesType="solid"
-          hideRules={false}
-          yAxisTextStyle={{ color: COLORES.grisOscuro, fontSize: 11 }}
-          xAxisLabelTextStyle={{
-            color: COLORES.grisOscuro,
-            fontSize: 11,
-            textAlign: "center",
-          }}
-          noOfSections={4}
-          backgroundColor="transparent"
-          initialSpacing={15}
-        />
-      </View>
-
-      <View style={styles.filaFiltrosGrafico}>
-        {["Duración", "Volumen", "Repeticiones"].map((filtro) => (
-          <TouchableOpacity
-            key={filtro}
-            style={[
-              styles.pillFiltro,
-              filtroGrafico === filtro && styles.pillFiltroActivo,
-            ]}
-            onPress={() => setFiltroGrafico(filtro)}
-          >
-            <Text
+      <View style={styles.tarjetaGrafico}>
+        <View style={styles.filaFiltrosGrafico}>
+          {["Duración", "Volumen", "Repeticiones"].map((filtro) => (
+            <TouchableOpacity
+              key={filtro}
               style={[
-                styles.textoPillFiltro,
-                filtroGrafico === filtro && styles.textoPillFiltroActivo,
+                styles.pillFiltro,
+                filtroGrafico === filtro && styles.pillFiltroActivo,
               ]}
+              onPress={() => setFiltroGrafico(filtro)}
             >
-              {filtro}
+              <Text
+                style={[
+                  styles.textoPillFiltro,
+                  filtroGrafico === filtro && styles.textoPillFiltroActivo,
+                ]}
+              >
+                {filtro}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <View style={styles.graficoWrapper}>
+          <LineChart
+            data={datosGrafico}
+            curved
+            areaChart
+            color={UI.accentPrimary}
+            thickness={2}
+            startFillColor={UI.accentPrimary}
+            startOpacity={0.2}
+            endFillColor="transparent"
+            endOpacity={0}
+            dataPointsColor={UI.accentPrimary}
+            dataPointsRadius={3}
+            yAxisThickness={0}
+            xAxisThickness={0}
+            rulesColor={UI.borderSubtle}
+            rulesType="dashed"
+            yAxisTextStyle={{
+              color: UI.textMuted,
+              fontSize: 10,
+              fontVariant: ["tabular-nums"],
+            }}
+            xAxisLabelTextStyle={{
+              color: UI.textSecondary,
+              fontSize: 11,
+              textAlign: "center",
+            }}
+            noOfSections={4}
+            backgroundColor="transparent"
+            initialSpacing={15}
+            hideDataPoints={false}
+          />
+        </View>
+
+        <View style={styles.filaResumenStats}>
+          <View style={styles.cajaResumen}>
+            <Text style={styles.valorResumenAzul}>
+              {formatearTiempo(estadisticas.tiempoTotalSegundos)}
             </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <View style={styles.filaResumenStats}>
-        <View style={styles.cajaResumen}>
-          <Text style={styles.valorResumenAzul}>
-            {formatearTiempo(estadisticas.tiempoTotalSegundos)}
-          </Text>
-          <Text style={styles.labelResumen}>Duración Total</Text>
-        </View>
-        <View style={styles.cajaResumen}>
-          <Text style={styles.valorResumen}>
-            {estadisticas.volumenTotal.toLocaleString()} kg
-          </Text>
-          <Text style={styles.labelResumen}>Volumen Total</Text>
+            <Text style={styles.labelResumen}>Tiempo Total</Text>
+          </View>
+          <View style={styles.separadorMetrica} />
+          <View style={styles.cajaResumen}>
+            <Text style={styles.valorResumen}>
+              {estadisticas.volumenTotal.toLocaleString()} kg
+            </Text>
+            <Text style={styles.labelResumen}>Carga Total</Text>
+          </View>
         </View>
       </View>
 
-      {/* BOTONERA INFORMACIÓN CON ÍCONOS VECTORIALES */}
-      <Text style={styles.tituloSeccion}>Información</Text>
+      <Text style={styles.tituloSeccion}>Accesos rápidos</Text>
       <View style={styles.grillaBotones}>
         <TouchableOpacity
           style={styles.botonInfo}
           onPress={() => router.push("/estadisticas")}
         >
-          <Ionicons name="stats-chart" size={24} color={COLORES.textoBlanco} />
-          <Text style={styles.textoBotonInfo}>ESTADÍSTICAS</Text>
+          <MaterialCommunityIcons
+            name="chart-bar"
+            size={24}
+            color={UI.textPrimary}
+          />
+          <Text style={styles.textoBotonInfo}>Estadísticas</Text>
         </TouchableOpacity>
-
         <TouchableOpacity
           style={styles.botonInfo}
           onPress={() => router.push("/catalogo")}
@@ -259,52 +271,53 @@ export default function PantallaPerfil() {
           <MaterialCommunityIcons
             name="dumbbell"
             size={24}
-            color={COLORES.textoBlanco}
+            color={UI.textPrimary}
           />
-          <Text style={styles.textoBotonInfo}>EJERCICIOS</Text>
+          <Text style={styles.textoBotonInfo}>Biblioteca</Text>
         </TouchableOpacity>
-
         <TouchableOpacity
           style={styles.botonInfo}
           onPress={() => router.push("/medidas")}
         >
-          <Ionicons name="body-outline" size={24} color={COLORES.textoBlanco} />
-          <Text style={styles.textoBotonInfo}>MEDIDAS</Text>
+          <MaterialCommunityIcons
+            name="tape-measure"
+            size={24}
+            color={UI.textPrimary}
+          />
+          <Text style={styles.textoBotonInfo}>Medidas</Text>
         </TouchableOpacity>
-
         <TouchableOpacity
           style={styles.botonInfo}
           onPress={() => router.push("/calendario")}
         >
-          <Ionicons
-            name="calendar-outline"
+          <MaterialCommunityIcons
+            name="calendar-check"
             size={24}
-            color={COLORES.textoBlanco}
+            color={UI.textPrimary}
           />
-          <Text style={styles.textoBotonInfo}>CALENDARIO</Text>
+          <Text style={styles.textoBotonInfo}>Historial</Text>
         </TouchableOpacity>
       </View>
 
-      {/* MODAL DE CONFIGURACIÓN */}
       <Modal
         animationType="fade"
         transparent={true}
         visible={modalConfigVisible}
         onRequestClose={() => setModalConfigVisible(false)}
       >
-        <View style={styles.modalOscuro}>
+        <View style={styles.backdropModal}>
           <View style={styles.cajaModal}>
-            <Text style={styles.tituloModal}>Configuración</Text>
+            <Text style={styles.tituloModal}>Ajustes de Perfil</Text>
 
-            <Text style={styles.labelFormulario}>Nombre de Atleta</Text>
+            <Text style={styles.labelFormulario}>Apodo o Nombre</Text>
             <TextInput
               style={styles.inputFormulario}
               value={inputNombre}
               onChangeText={setInputNombre}
-              placeholderTextColor="#888"
+              placeholderTextColor={UI.textMuted}
             />
 
-            <Text style={styles.labelFormulario}>Perfil Físico (Medidas)</Text>
+            <Text style={styles.labelFormulario}>Género (para mediciones)</Text>
             <View style={styles.filaBotonesGenero}>
               <TouchableOpacity
                 style={[
@@ -319,10 +332,9 @@ export default function PantallaPerfil() {
                     inputGenero === "Hombre" && styles.textoGeneroActivo,
                   ]}
                 >
-                  HOMBRE
+                  Hombre
                 </Text>
               </TouchableOpacity>
-
               <TouchableOpacity
                 style={[
                   styles.botonSeleccionGenero,
@@ -336,23 +348,23 @@ export default function PantallaPerfil() {
                     inputGenero === "Mujer" && styles.textoGeneroActivo,
                   ]}
                 >
-                  MUJER
+                  Mujer
                 </Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.filaBotonesAccion}>
               <TouchableOpacity
-                style={styles.botonCancelar}
+                style={styles.btnSecundarioMitad}
                 onPress={() => setModalConfigVisible(false)}
               >
-                <Text style={styles.textoCancelar}>Cancelar</Text>
+                <Text style={styles.textoBtnSecundarioMitad}>Cerrar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.botonGuardar}
+                style={styles.btnPrimarioMitad}
                 onPress={guardarConfiguracion}
               >
-                <Text style={styles.textoGuardar}>Guardar</Text>
+                <Text style={styles.textoBtnPrimarioMitad}>Guardar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -363,272 +375,214 @@ export default function PantallaPerfil() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORES.fondoApp,
-    padding: 20,
-    paddingTop: 60,
-  },
-
+  container: { flex: 1, backgroundColor: UI.bgApp, paddingHorizontal: 16 },
   cabeceraPerfil: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 30,
-    borderBottomWidth: 0,
-    paddingBottom: 10,
+    marginBottom: 24,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
   },
   avatarContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "transparent",
-    borderWidth: 2,
-    borderColor: COLORES.azulHevy,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: UI.bgInput,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 20,
+    marginRight: 16,
   },
-  avatarTexto: {
-    color: COLORES.azulHevy,
-    fontSize: 40,
-    fontWeight: "bold",
-  },
+  avatarTexto: { color: UI.textPrimary, fontSize: 24, fontWeight: "800" },
   infoUsuario: { flex: 1 },
   nombreUsuario: {
-    color: COLORES.textoBlanco,
-    fontSize: 24,
-    fontWeight: "900",
-    marginBottom: 10,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  filaEstadisticasTop: {
-    flexDirection: "row",
-    justifyContent: "flex-start",
-  },
-  cajaTop: { alignItems: "flex-start" },
-  labelTop: {
-    color: COLORES.grisOscuro,
-    fontSize: 11,
+    color: UI.textPrimary,
+    fontSize: 20,
+    fontWeight: "800",
     marginBottom: 4,
-    textTransform: "uppercase",
-    fontWeight: "900",
-    letterSpacing: 1.5,
   },
-  valorTop: { color: COLORES.textoBlanco, fontSize: 20, fontWeight: "bold" },
+  filaTop: { flexDirection: "row", alignItems: "center", gap: 6 },
+  labelTop: { color: UI.textSecondary, fontSize: 12, fontWeight: "500" },
+  valorTop: {
+    color: UI.textPrimary,
+    fontSize: 13,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
   botonEngranaje: {
-    padding: 10,
-  },
-  iconoEngranaje: {
-    fontSize: 24,
-  },
-
-  tituloSeccion: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    fontWeight: "900",
-    marginTop: 20,
-    marginBottom: 20,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-  },
-
-  contenedorGrafico: {
-    paddingVertical: 20,
-    marginBottom: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  tituloSeccion: {
+    color: UI.textPrimary,
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 12,
+    marginTop: 8,
+  },
+  tarjetaGrafico: {
+    backgroundColor: UI.bgCard,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    padding: 16,
+    marginBottom: 24,
   },
   filaFiltrosGrafico: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 25,
+    backgroundColor: UI.bgInput,
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 24,
   },
   pillFiltro: {
     flex: 1,
-    backgroundColor: "transparent",
-    paddingVertical: 10,
-    borderRadius: 20,
-    marginHorizontal: 4,
+    paddingVertical: 8,
+    borderRadius: 8,
     alignItems: "center",
   },
   pillFiltroActivo: {
-    backgroundColor: COLORES.azulHevy,
+    backgroundColor: UI.bgCard,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  textoPillFiltro: {
-    color: COLORES.grisOscuro,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  textoPillFiltroActivo: {
-    color: COLORES.textoBlanco,
-  },
-
+  textoPillFiltro: { color: UI.textSecondary, fontSize: 12, fontWeight: "600" },
+  textoPillFiltroActivo: { color: UI.textPrimary },
+  graficoWrapper: { alignItems: "center", marginLeft: -10 },
   filaResumenStats: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 40,
-    gap: 15,
-  },
-  cajaResumen: {
-    flex: 1,
-    backgroundColor: "#1c1c1e",
-    padding: 20,
-    borderRadius: 16,
+    justifyContent: "space-around",
     alignItems: "center",
+    borderTopWidth: 1,
+    borderTopColor: UI.borderSubtle,
+    paddingTop: 16,
+    marginTop: 16,
   },
+  cajaResumen: { flex: 1, alignItems: "center" },
   valorResumenAzul: {
-    color: COLORES.azulHevy,
-    fontSize: 22,
-    fontWeight: "bold",
-    marginBottom: 5,
+    color: UI.accentPrimary,
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 2,
+    fontVariant: ["tabular-nums"],
   },
   valorResumen: {
-    color: COLORES.textoBlanco,
-    fontSize: 22,
-    fontWeight: "bold",
-    marginBottom: 5,
+    color: UI.textPrimary,
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 2,
+    fontVariant: ["tabular-nums"],
   },
   labelResumen: {
-    color: COLORES.grisOscuro,
-    fontSize: 10,
-    fontWeight: "900",
+    color: UI.textMuted,
+    fontSize: 11,
+    fontWeight: "600",
     textTransform: "uppercase",
-    letterSpacing: 1.5,
+    letterSpacing: 0.5,
   },
-
+  separadorMetrica: { width: 1, height: 24, backgroundColor: UI.borderSubtle },
   grillaBotones: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    gap: 15,
+    gap: 12,
   },
   botonInfo: {
-    flexBasis: "47%",
-    backgroundColor: "#1c1c1e",
-    paddingVertical: 18,
-    paddingHorizontal: 15,
+    flexBasis: "48%",
+    backgroundColor: UI.bgCard,
+    paddingVertical: 20,
+    paddingHorizontal: 16,
     borderRadius: 16,
-    flexDirection: "row", // Esto pone el ícono y el texto en la misma línea
-    alignItems: "center", // Los centra verticalmente
-    justifyContent: "flex-start", // Los tira un poquito para la izquierda
-    gap: 12, // El espacio entre el ícono y el texto
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
-  textoBotonInfo: {
-    color: COLORES.textoBlanco,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-
-  // ESTILOS DEL MODAL DE CONFIGURACIÓN
-  modalOscuro: {
+  textoBotonInfo: { color: UI.textPrimary, fontSize: 13, fontWeight: "600" },
+  backdropModal: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.85)",
+    backgroundColor: "rgba(0,0,0,0.8)",
   },
   cajaModal: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: UI.bgCard,
     width: "85%",
-    borderRadius: 24,
-    padding: 30,
+    borderRadius: 20,
+    padding: 24,
     borderWidth: 1,
-    borderColor: COLORES.grisBorde,
+    borderColor: UI.borderSubtle,
   },
   tituloModal: {
-    color: COLORES.textoBlanco,
-    fontSize: 16,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-    marginBottom: 25,
+    color: UI.textPrimary,
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 20,
     textAlign: "center",
   },
   labelFormulario: {
-    color: COLORES.grisClaro,
-    fontSize: 11,
-    marginBottom: 10,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    color: UI.textSecondary,
+    fontSize: 12,
+    marginBottom: 8,
+    fontWeight: "600",
   },
   inputFormulario: {
-    backgroundColor: "#121212",
-    color: COLORES.textoBlanco,
-    padding: 15,
+    backgroundColor: UI.bgInput,
+    color: UI.textPrimary,
+    padding: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
-    fontSize: 14,
-    marginBottom: 25,
-    textAlign: "center",
+    borderColor: UI.borderSubtle,
+    fontSize: 15,
+    marginBottom: 20,
   },
-  filaBotonesGenero: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 10,
-    marginBottom: 30,
-  },
+  filaBotonesGenero: { flexDirection: "row", gap: 10, marginBottom: 24 },
   botonSeleccionGenero: {
     flex: 1,
-    backgroundColor: "transparent",
+    backgroundColor: UI.bgInput,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    paddingVertical: 15,
-    borderRadius: 16,
+    borderColor: UI.borderSubtle,
+    paddingVertical: 14,
+    borderRadius: 12,
     alignItems: "center",
   },
   botonSeleccionGeneroActivo: {
-    borderColor: COLORES.azulHevy,
-    backgroundColor: "rgba(41, 128, 255, 0.1)", // Azul muy translúcido
+    borderColor: UI.accentPrimary,
+    backgroundColor: "rgba(59, 130, 246, 0.1)",
   },
-  textoGenero: {
-    color: COLORES.grisClaro,
-    fontWeight: "900",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  textoGeneroActivo: {
-    color: COLORES.azulHevy,
-  },
-  filaBotonesAccion: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  botonCancelar: {
+  textoGenero: { color: UI.textSecondary, fontWeight: "600", fontSize: 13 },
+  textoGeneroActivo: { color: UI.accentPrimary },
+  filaBotonesAccion: { flexDirection: "row", gap: 12 },
+  btnSecundarioMitad: {
     flex: 1,
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    paddingVertical: 15,
-    borderRadius: 20,
-    marginRight: 10,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: UI.bgInput,
     alignItems: "center",
   },
-  textoCancelar: {
-    color: COLORES.grisClaro,
-    fontWeight: "900",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  textoBtnSecundarioMitad: {
+    color: UI.textSecondary,
+    fontSize: 14,
+    fontWeight: "600",
   },
-  botonGuardar: {
+  btnPrimarioMitad: {
     flex: 1,
-    backgroundColor: COLORES.azulHevy,
-    paddingVertical: 15,
-    borderRadius: 20,
-    marginLeft: 10,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: UI.accentPrimary,
     alignItems: "center",
   },
-  textoGuardar: {
-    color: COLORES.textoBlanco,
-    fontWeight: "900",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
+  textoBtnPrimarioMitad: { color: "#FFF", fontSize: 14, fontWeight: "600" },
 });

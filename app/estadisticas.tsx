@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ScrollView,
   StyleSheet,
@@ -8,10 +10,22 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { COLORES } from "../colores";
+
+const UI = {
+  bgApp: "#09090B",
+  bgCard: "#131317",
+  bgInput: "#1C1C22",
+  borderSubtle: "#23232C",
+  accentPrimary: "#3B82F6",
+  accentGold: "#F59E0B",
+  textPrimary: "#F4F4F5",
+  textSecondary: "#A1A1AA",
+  textMuted: "#52525B",
+};
 
 export default function PantallaEstadisticas() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [estadisticas, setEstadisticas] = useState({
     totalEntrenos: 0,
     volumenTotal: 0,
@@ -29,7 +43,6 @@ export default function PantallaEstadisticas() {
       const datos = await AsyncStorage.getItem("@historial_entrenamientos");
       if (datos !== null) {
         const historial = JSON.parse(datos);
-
         let volTotal = 0;
         let tiempoTotal = 0;
         let maxVolumen = 0;
@@ -43,7 +56,6 @@ export default function PantallaEstadisticas() {
 
         const promedio =
           historial.length > 0 ? Math.round(volTotal / historial.length) : 0;
-
         setEstadisticas({
           totalEntrenos: historial.length,
           volumenTotal: volTotal,
@@ -65,57 +77,98 @@ export default function PantallaEstadisticas() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}>
       <Stack.Screen options={{ headerShown: false }} />
+
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.botonAtrasCabecera}
+          style={styles.btnNavCircular}
         >
-          <Text style={styles.iconoAtras}>˅</Text>
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={26}
+            color={UI.textPrimary}
+          />
         </TouchableOpacity>
-        <Text style={styles.tituloPrincipal}>Estadísticas</Text>
-        <View style={{ width: 30 }} />
+        <Text style={styles.tituloPrincipal}>Métricas</Text>
+        <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.tarjetaDestaque}>
-          <Text style={styles.iconoDestaque}>🏆</Text>
-          <Text style={styles.tituloDestaque}>Mejor Entrenamiento</Text>
+          <View style={styles.iconoDestaqueWrapper}>
+            <MaterialCommunityIcons
+              name="trophy-variant"
+              size={28}
+              color={UI.accentGold}
+            />
+          </View>
+          <Text style={styles.tituloDestaque}>MEJOR SESIÓN</Text>
           <Text style={styles.valorDestaque}>
             {estadisticas.mejorVolumen.toLocaleString()} kg
           </Text>
           <Text style={styles.subtituloDestaque}>
-            Volumen máximo movido en una sesión
+            Récord de volumen desplazado
           </Text>
         </View>
 
-        <Text style={styles.tituloSeccion}>Resumen Global</Text>
+        <Text style={styles.tituloSeccion}>Desempeño general</Text>
 
         <View style={styles.grillaStats}>
           <View style={styles.cajaStat}>
+            <MaterialCommunityIcons
+              name="dumbbell"
+              size={20}
+              color={UI.textSecondary}
+              style={{ marginBottom: 8 }}
+            />
             <Text style={styles.valorStatAzul}>
               {estadisticas.totalEntrenos}
             </Text>
-            <Text style={styles.labelStat}>Sesiones</Text>
+            <Text style={styles.labelStat}>Total Entrenos</Text>
           </View>
+
           <View style={styles.cajaStat}>
+            <MaterialCommunityIcons
+              name="timer-sand"
+              size={20}
+              color={UI.textSecondary}
+              style={{ marginBottom: 8 }}
+            />
             <Text style={styles.valorStat}>
               {formatearTiempo(estadisticas.tiempoTotal)}
             </Text>
-            <Text style={styles.labelStat}>Tiempo Invertido</Text>
+            <Text style={styles.labelStat}>Tiempo Activo</Text>
           </View>
+
           <View style={styles.cajaStat}>
+            <MaterialCommunityIcons
+              name="weight-lifter"
+              size={20}
+              color={UI.textSecondary}
+              style={{ marginBottom: 8 }}
+            />
             <Text style={styles.valorStat}>
-              {estadisticas.volumenTotal.toLocaleString()} kg
+              {estadisticas.volumenTotal.toLocaleString()}
             </Text>
-            <Text style={styles.labelStat}>Volumen Total</Text>
+            <Text style={styles.labelStat}>Kilos Totales</Text>
           </View>
+
           <View style={styles.cajaStat}>
+            <MaterialCommunityIcons
+              name="chart-line"
+              size={20}
+              color={UI.textSecondary}
+              style={{ marginBottom: 8 }}
+            />
             <Text style={styles.valorStat}>
-              {estadisticas.promedioVolumen.toLocaleString()} kg
+              {estadisticas.promedioVolumen.toLocaleString()}
             </Text>
-            <Text style={styles.labelStat}>Promedio / Sesión</Text>
+            <Text style={styles.labelStat}>Media por sesión</Text>
           </View>
         </View>
       </ScrollView>
@@ -124,106 +177,105 @@ export default function PantallaEstadisticas() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORES.fondoApp, paddingTop: 40 },
+  container: { flex: 1, backgroundColor: UI.bgApp, paddingHorizontal: 16 },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    justifyContent: "space-between",
+    paddingBottom: 16,
+    marginBottom: 8,
   },
-  botonAtrasCabecera: { padding: 10, marginLeft: -10 },
-  iconoAtras: {
-    color: COLORES.textoBlanco,
-    fontSize: 24,
-    fontWeight: "bold",
-    transform: [{ rotate: "90deg" }],
+  btnNavCircular: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
   tituloPrincipal: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: COLORES.textoBlanco,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+    fontSize: 16,
+    fontWeight: "700",
+    color: UI.textPrimary,
   },
-
-  scrollContainer: { padding: 20, paddingBottom: 50 },
-
+  scrollContainer: { paddingBottom: 50 },
   tarjetaDestaque: {
-    backgroundColor: "#1c1c1e",
-    padding: 25,
-    borderRadius: 24,
+    backgroundColor: "rgba(245, 158, 11, 0.05)",
+    padding: 24,
+    borderRadius: 20,
     alignItems: "center",
-    marginBottom: 30,
+    marginBottom: 32,
     borderWidth: 1,
-    borderColor: COLORES.azulHevy,
+    borderColor: "rgba(245, 158, 11, 0.15)",
   },
-  iconoDestaque: { fontSize: 40, marginBottom: 10 },
+  iconoDestaqueWrapper: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "rgba(245, 158, 11, 0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 16,
+  },
   tituloDestaque: {
-    color: COLORES.azulHevy,
-    fontSize: 14,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 10,
-  },
-  valorDestaque: {
-    color: COLORES.textoBlanco,
-    fontSize: 32,
-    fontWeight: "900",
-    marginBottom: 5,
-    letterSpacing: 1.5,
-  },
-  subtituloDestaque: {
-    color: COLORES.grisOscuro,
+    color: UI.accentGold,
     fontSize: 11,
     fontWeight: "800",
-    textAlign: "center",
-    textTransform: "uppercase",
     letterSpacing: 1,
+    marginBottom: 4,
   },
-
+  valorDestaque: {
+    color: UI.textPrimary,
+    fontSize: 32,
+    fontWeight: "800",
+    marginBottom: 4,
+    fontVariant: ["tabular-nums"],
+  },
+  subtituloDestaque: {
+    color: UI.textSecondary,
+    fontSize: 12,
+    fontWeight: "500",
+  },
   tituloSeccion: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    fontWeight: "900",
-    marginBottom: 20,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+    color: UI.textPrimary,
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 16,
   },
-
   grillaStats: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
+    gap: 12,
   },
   cajaStat: {
-    width: "48%",
-    backgroundColor: "#1c1c1e",
+    flexBasis: "48%",
+    backgroundColor: UI.bgCard,
     padding: 20,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
     alignItems: "center",
-    marginBottom: 15,
   },
   valorStatAzul: {
-    color: COLORES.azulHevy,
-    fontSize: 26,
-    fontWeight: "bold",
-    marginBottom: 5,
+    color: UI.accentPrimary,
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: 4,
+    fontVariant: ["tabular-nums"],
   },
   valorStat: {
-    color: COLORES.textoBlanco,
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 5,
+    color: UI.textPrimary,
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: 4,
+    fontVariant: ["tabular-nums"],
   },
   labelStat: {
-    color: COLORES.grisOscuro,
-    fontSize: 10,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    color: UI.textSecondary,
+    fontSize: 11,
+    fontWeight: "600",
   },
 });

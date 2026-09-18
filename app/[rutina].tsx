@@ -1,9 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import * as ImagePicker from "expo-image-picker";
-import * as MediaLibrary from "expo-media-library";
-import * as Notifications from "expo-notifications";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import DraggableFlatList, {
@@ -31,6 +28,7 @@ import {
   TouchableOpacity,
   Vibration,
   View,
+  Keyboard, // <-- IMPORTANTE: Agregamos el módulo del teclado
 } from "react-native";
 import {
   GestureHandlerRootView,
@@ -39,21 +37,24 @@ import {
 import { COLORES } from "../colores";
 import { EJERCICIOS_DB, EQUIPAMIENTO, GRUPOS_MUSCULARES } from "../ejercicios";
 
-Notifications.setNotificationHandler({
-  handleNotification: async () =>
-    ({
-      shouldShowAlert: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }) as any,
-});
-
-const PESTAÑAS_FILTRO = [
-  "Todos",
-  "Mis Ejercicios",
-  ...GRUPOS_MUSCULARES,
-  ...EQUIPAMIENTO,
-];
+// ==========================================
+// PALETA DE DISEÑO PROFESIONAL (OBSIDIAN THEME)
+// ==========================================
+const UI = {
+  bgApp: "#09090B",
+  bgCard: "#131317",
+  bgInput: "#1C1C22",
+  bgPill: "#1F1F27",
+  borderSubtle: "#23232C",
+  borderFocus: "#3B82F6",
+  accentPrimary: "#3B82F6",
+  accentSuccess: "#10B981",
+  accentDanger: "#EF4444",
+  accentGold: "#F59E0B",
+  textPrimary: "#F4F4F5",
+  textSecondary: "#A1A1AA",
+  textMuted: "#52525B",
+};
 
 export default function PantallaRutina() {
   const viewShotRef = useRef<any>(null);
@@ -61,11 +62,27 @@ export default function PantallaRutina() {
   const { rutina } = useLocalSearchParams();
   const router = useRouter();
 
+  // Escuchador de teclado para ocultar elementos flotantes y ajustar el scroll
+  const [tecladoVisible, setTecladoVisible] = useState(false);
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener("keyboardDidShow", () =>
+      setTecladoVisible(true),
+    );
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () =>
+      setTecladoVisible(false),
+    );
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  // Estados modales
   const [modalVisible, setModalVisible] = useState(false);
   const [modalCrearEjercicioVisible, setModalCrearEjercicioVisible] =
     useState(false);
   const [ejercicioDetalle, setEjercicioDetalle] = useState<any | null>(null);
-
   const [opcionesEjercicioId, setOpcionesEjercicioId] = useState<string | null>(
     null,
   );
@@ -76,19 +93,21 @@ export default function PantallaRutina() {
     null,
   );
   const [modalReordenarVisible, setModalReordenarVisible] = useState(false);
-
   const [modalTerminarVisible, setModalTerminarVisible] = useState(false);
   const [modalCompartirVisible, setModalCompartirVisible] = useState(false);
 
+  // Estados de métricas y entrenamiento
   const [recordsLogrados, setRecordsLogrados] = useState(0);
   const [notasEntreno, setNotasEntreno] = useState("");
   const [fondoFacha, setFondoFacha] = useState<string | null>(null);
+  const [rutinaActiva, setRutinaActiva] = useState(false);
+  const [tiempoGlobal, setTiempoGlobal] = useState(0);
 
+  // Dimensiones para compartir póster
   const anchoPantalla = Dimensions.get("window").width;
   const altoHistoria = anchoPantalla * (16 / 9);
   const escalaVisual = 0.85;
   const compensacionMargen = -(altoHistoria * ((1 - escalaVisual) / 2));
-
   const [escalaStats, setEscalaStats] = useState(1);
   const [scrollHabilitado, setScrollEnabled] = useState(true);
   const pan = useRef(new Animated.ValueXY()).current;
@@ -116,12 +135,12 @@ export default function PantallaRutina() {
     }),
   ).current;
 
+  // Catálogo y filtros
   const [busquedaCatalog, setBusquedaCatalog] = useState("");
   const [filtroEquipamientoCat, setFiltroEquipamientoCat] =
     useState("Todo Equipamiento");
   const [filtroMusculoCat, setFiltroMusculoCat] = useState("Todos Músculos");
   const [busquedaSubModal, setBusquedaSubModal] = useState("");
-
   const [verMisEjercicios, setVerMisEjercicios] = useState(false);
 
   const [ejerciciosSeleccionados, setEjerciciosSeleccionados] = useState<any[]>(
@@ -132,6 +151,7 @@ export default function PantallaRutina() {
   >([]);
   const [historial, setHistorial] = useState<any[]>([]);
 
+  // Formulario creación
   const [nuevoNombreEjercicio, setNuevoNombreEjercicio] = useState("");
   const [nuevoEquipamiento, setNuevoEquipamiento] = useState("Ninguno");
   const [nuevoMusculoEjercicio, setNuevoMusculoEjercicio] = useState("Pecho");
@@ -140,7 +160,6 @@ export default function PantallaRutina() {
   const [nuevosMusculosSecundarios, setNuevosMusculosSecundarios] = useState<
     string[]
   >([]);
-
   const [tipoSelectorAbierto, setTipoSelectorAbierto] = useState<
     | "equipamiento"
     | "primario"
@@ -150,54 +169,32 @@ export default function PantallaRutina() {
     | null
   >(null);
 
-  const toggleMusculoSecundario = (musculo: string) => {
-    if (nuevosMusculosSecundarios.includes(musculo)) {
-      setNuevosMusculosSecundarios(
-        nuevosMusculosSecundarios.filter((m) => m !== musculo),
-      );
-    } else {
-      setNuevosMusculosSecundarios([...nuevosMusculosSecundarios, musculo]);
-    }
-  };
-
-  const [rutinaActiva, setRutinaActiva] = useState(false);
-  const [tiempoGlobal, setTiempoGlobal] = useState(0);
-
+  // Temporizador de descanso (Por serie)
   const [ejercicioEditandoDescanso, setEjercicioEditandoDescanso] = useState<
     string | null
   >(null);
   const [tempMinutos, setTempMinutos] = useState(2);
   const [tempSegundos, setTempSegundos] = useState(0);
-
   const [segundos, setSegundos] = useState(0);
   const [activo, setActivo] = useState(false);
+
+  // Temporizador global paralelo (Header)
+  const [modalTimerGlobalVisible, setModalTimerGlobalVisible] = useState(false);
+  const [tempGlobalMinutos, setTempGlobalMinutos] = useState(5);
+  const [tempGlobalSegundos, setTempGlobalSegundos] = useState(0);
+  const [segundosGlobales, setSegundosGlobales] = useState(0);
+  const [timerGlobalActivo, setTimerGlobalActivo] = useState(false);
 
   const [nombreUsuario, setNombreUsuario] = useState("Atleta");
   const appState = useRef(AppState.currentState);
   const tiempoFondo = useRef(Date.now());
 
   useEffect(() => {
-    const configurarNotificaciones = async () => {
-      const { status: existingStatus } =
-        await Notifications.getPermissionsAsync();
-      if (existingStatus !== "granted") {
-        await Notifications.requestPermissionsAsync();
-      }
-      if (Platform.OS === "android") {
-        await Notifications.setNotificationChannelAsync("default", {
-          name: "Alertas de Descanso",
-          importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 500, 250, 500],
-          lightColor: COLORES.azulHevy,
-        });
-      }
-    };
     const cargarNombre = async () => {
       const nombreGuardado = await AsyncStorage.getItem("@nombre_usuario");
       if (nombreGuardado) setNombreUsuario(nombreGuardado);
     };
 
-    configurarNotificaciones();
     cargarRutina();
     cargarEjerciciosPersonalizados();
     cargarHistorial();
@@ -227,49 +224,36 @@ export default function PantallaRutina() {
     }
   };
 
-  const programarNotificacionFin = async (tiempoEnSegundos: number) => {
-    try {
-      await Notifications.cancelAllScheduledNotificationsAsync();
-    } catch (error) {
-      console.log("Ignorando error de limpieza");
-    }
-    if (tiempoEnSegundos > 0) {
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: "¡Descanso terminado!",
-          body: `Es hora de la siguiente serie, ${nombreUsuario}.`,
-          sound: true,
-          priority: Notifications.AndroidNotificationPriority.MAX,
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds: tiempoEnSegundos,
-          channelId: "default",
-        } as any,
-      });
-    }
-  };
-
+  // Sincronización precisa en segundo plano
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextAppState) => {
       if (
         appState.current.match(/inactive|background/) &&
         nextAppState === "active"
       ) {
-        const segundosPasados = Math.floor(
-          (Date.now() - tiempoFondo.current) / 1000,
-        );
-        setTiempoGlobal((prev) =>
-          rutinaActiva ? prev + segundosPasados : prev,
-        );
+        const delta = Math.floor((Date.now() - tiempoFondo.current) / 1000);
+        setTiempoGlobal((prev) => (rutinaActiva ? prev + delta : prev));
+
         setSegundos((prev) => {
           if (prev > 0 && activo) {
-            const nuevoTiempo = prev - segundosPasados;
-            if (nuevoTiempo <= 0) {
+            const next = prev - delta;
+            if (next <= 0) {
               setActivo(false);
               return 0;
             }
-            return nuevoTiempo;
+            return next;
+          }
+          return prev;
+        });
+
+        setSegundosGlobales((prev) => {
+          if (prev > 0 && timerGlobalActivo) {
+            const nextG = prev - delta;
+            if (nextG <= 0) {
+              setTimerGlobalActivo(false);
+              return 0;
+            }
+            return nextG;
           }
           return prev;
         });
@@ -280,31 +264,56 @@ export default function PantallaRutina() {
       appState.current = nextAppState;
     });
     return () => subscription.remove();
-  }, [rutinaActiva, activo]);
+  }, [rutinaActiva, activo, timerGlobalActivo]);
 
+  // Tick del entrenamiento activo
   useEffect(() => {
-    let intervaloGlobal: any = null;
+    let interval: any = null;
     if (rutinaActiva)
-      intervaloGlobal = setInterval(() => setTiempoGlobal((t) => t + 1), 1000);
-    return () => clearInterval(intervaloGlobal);
+      interval = setInterval(() => setTiempoGlobal((t) => t + 1), 1000);
+    return () => clearInterval(interval);
   }, [rutinaActiva]);
 
+  // Tick del descanso por serie
   useEffect(() => {
-    let intervalo: any = null;
+    let interval: any = null;
     if (activo && segundos > 0) {
-      intervalo = setInterval(() => {
-        setSegundos((seg) => {
-          if (seg <= 1) {
+      interval = setInterval(() => {
+        setSegundos((s) => {
+          if (s <= 1) {
             setActivo(false);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             return 0;
           }
-          return seg - 1;
+          return s - 1;
         });
       }, 1000);
     }
-    return () => clearInterval(intervalo);
+    return () => clearInterval(interval);
   }, [activo, segundos]);
+
+  // Tick del temporizador global
+  useEffect(() => {
+    let intervalG: any = null;
+    if (timerGlobalActivo && segundosGlobales > 0) {
+      intervalG = setInterval(() => {
+        setSegundosGlobales((s) => {
+          if (s <= 1) {
+            setTimerGlobalActivo(false);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            Alert.alert(
+              "⏱️ Tiempo cumplido",
+              "El temporizador adicional ha finalizado.",
+            );
+            AsyncStorage.removeItem("@timer_global_activo");
+            return 0;
+          }
+          return s - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(intervalG);
+  }, [timerGlobalActivo, segundosGlobales]);
 
   const iniciarDescanso = (tiempoEnSegundos: number, nombreEj: string = "") => {
     setSegundos(tiempoEnSegundos);
@@ -316,13 +325,11 @@ export default function PantallaRutina() {
         ejercicio: nombreEj,
       }),
     );
-    programarNotificacionFin(tiempoEnSegundos);
   };
 
   const togglePausaDescanso = () => {
     if (activo) {
       setActivo(false);
-      Notifications.cancelAllScheduledNotificationsAsync();
       AsyncStorage.removeItem("@descanso_activo");
     } else {
       setActivo(true);
@@ -330,7 +337,19 @@ export default function PantallaRutina() {
         "@descanso_activo",
         JSON.stringify({ endTime: Date.now() + segundos * 1000 }),
       );
-      programarNotificacionFin(segundos);
+    }
+  };
+
+  const iniciarTimerGlobal = () => {
+    const total = tempGlobalMinutos * 60 + tempGlobalSegundos;
+    if (total > 0) {
+      setSegundosGlobales(total);
+      setTimerGlobalActivo(true);
+      AsyncStorage.setItem(
+        "@timer_global_activo",
+        JSON.stringify({ endTime: Date.now() + total * 1000 }),
+      );
+      setModalTimerGlobalVisible(false);
     }
   };
 
@@ -338,8 +357,8 @@ export default function PantallaRutina() {
     try {
       const datos = await AsyncStorage.getItem(`@rutina_${rutina}`);
       if (datos !== null) setEjerciciosSeleccionados(JSON.parse(datos));
-    } catch (error) {
-      console.error(error);
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -347,8 +366,8 @@ export default function PantallaRutina() {
     try {
       const datos = await AsyncStorage.getItem("@ejercicios_custom");
       if (datos !== null) setEjerciciosPersonalizados(JSON.parse(datos));
-    } catch (error) {
-      console.error(error);
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -356,8 +375,8 @@ export default function PantallaRutina() {
     try {
       const datos = await AsyncStorage.getItem("@historial_entrenamientos");
       if (datos !== null) setHistorial(JSON.parse(datos));
-    } catch (error) {
-      console.error(error);
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -367,31 +386,42 @@ export default function PantallaRutina() {
         `@rutina_${rutina}`,
         JSON.stringify(nuevosDatos),
       );
-    } catch (error) {
-      console.error(error);
+    } catch (e) {
+      console.error(e);
     }
   };
 
   const seleccionarMedia = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert(
-        "Permiso denegado",
-        "Necesitamos acceso a tu galería para poder subir la foto o GIF.",
+    Alert.alert("Aviso", "Función de galería deshabilitada temporalmente.");
+  };
+
+  const elegirFondoFacha = async () => {
+    Alert.alert(
+      "Aviso",
+      "Fondos personalizados deshabilitados por actualización.",
+    );
+  };
+
+  const guardarEnGaleria = async () => {
+    Alert.alert("Aviso", "Función de galería deshabilitada temporalmente.");
+  };
+
+  const toggleMusculoSecundario = (musculo: string) => {
+    if (nuevosMusculosSecundarios.includes(musculo)) {
+      setNuevosMusculosSecundarios(
+        nuevosMusculosSecundarios.filter((m) => m !== musculo),
       );
-      return;
+    } else {
+      setNuevosMusculosSecundarios([...nuevosMusculosSecundarios, musculo]);
     }
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: false,
-      quality: 1,
-    });
-    if (!result.canceled) setNuevoMediaUrl(result.assets[0].uri);
   };
 
   const crearEjercicioPersonalizado = async () => {
     if (nuevoNombreEjercicio.trim() === "") {
-      Alert.alert("Error", "El ejercicio debe tener un nombre obligatorio.");
+      Alert.alert(
+        "Nombre requerido",
+        "Ingresá un nombre para registrar el ejercicio.",
+      );
       return;
     }
     const todosLosMusculos = [
@@ -421,8 +451,8 @@ export default function PantallaRutina() {
         "@ejercicios_custom",
         JSON.stringify(nuevaLista),
       );
-    } catch (error) {
-      console.error(error);
+    } catch (e) {
+      console.error(e);
     }
 
     setModalCrearEjercicioVisible(false);
@@ -432,8 +462,8 @@ export default function PantallaRutina() {
 
   const eliminarEjercicioDeDB = (idCustom: string) => {
     Alert.alert(
-      "Borrar del Catálogo",
-      "¿Seguro que querés borrar este ejercicio creado por vos?",
+      "Borrar ejercicio",
+      "¿Querés eliminar permanentemente este ejercicio?",
       [
         { text: "Cancelar", style: "cancel" },
         {
@@ -444,14 +474,10 @@ export default function PantallaRutina() {
               (e) => e.id !== idCustom,
             );
             setEjerciciosPersonalizados(nuevaLista);
-            try {
-              await AsyncStorage.setItem(
-                "@ejercicios_custom",
-                JSON.stringify(nuevaLista),
-              );
-            } catch (error) {
-              console.error(error);
-            }
+            await AsyncStorage.setItem(
+              "@ejercicios_custom",
+              JSON.stringify(nuevaLista),
+            );
           },
         },
       ],
@@ -471,9 +497,7 @@ export default function PantallaRutina() {
     const coincideEquipo =
       filtroEquipamientoCat === "Todo Equipamiento" ||
       e.equipamiento === filtroEquipamientoCat;
-
     const coincideCustom = verMisEjercicios ? e.id.includes("custom") : true;
-
     return (
       coincideBusqueda && coincideMusculo && coincideEquipo && coincideCustom
     );
@@ -500,10 +524,10 @@ export default function PantallaRutina() {
         (e) => e.id === ejercicioAReemplazar,
       );
       if (index !== -1) {
-        const nuevosDatos = [...ejerciciosSeleccionados];
-        nuevosDatos[index] = nuevo;
-        setEjerciciosSeleccionados(nuevosDatos);
-        guardarRutina(nuevosDatos);
+        const nuevos = [...ejerciciosSeleccionados];
+        nuevos[index] = nuevo;
+        setEjerciciosSeleccionados(nuevos);
+        guardarRutina(nuevos);
       }
       setEjercicioAReemplazar(null);
     } else {
@@ -539,8 +563,7 @@ export default function PantallaRutina() {
             if (serie.id === idSerie) {
               const nuevoEstado = !serie.completada;
               if (nuevoEstado === true)
-                descansoParaActivar =
-                  ej.descanso !== undefined ? ej.descanso : 120;
+                descansoParaActivar = ej.descanso ?? 120;
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               return { ...serie, completada: nuevoEstado };
             }
@@ -611,11 +634,11 @@ export default function PantallaRutina() {
   ) => {
     for (let i = historial.length - 1; i >= 0; i--) {
       const sesion = historial[i];
-      const ejEncontrado = sesion.ejercicios.find(
+      const ej = sesion.ejercicios.find(
         (e: any) => e.nombre === nombreEjercicio,
       );
-      if (ejEncontrado && ejEncontrado.series[indiceSerie]?.completada)
-        return ejEncontrado.series[indiceSerie];
+      if (ej && ej.series[indiceSerie]?.completada)
+        return ej.series[indiceSerie];
     }
     return null;
   };
@@ -669,53 +692,10 @@ export default function PantallaRutina() {
     setModalTerminarVisible(true);
   };
 
-  const elegirFondoFacha = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert("Permiso", "Necesitamos acceso a tu galería para el fondo.");
-      return;
-    }
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [9, 16],
-      quality: 1,
-    });
-    if (!result.canceled) setFondoFacha(result.assets[0].uri);
-  };
-
-  // --- FUNCIÓN QUE GUARDA Y CIERRA EL ENTRENAMIENTO AUTOMÁTICAMENTE ---
-  const guardarEnGaleria = async () => {
-    try {
-      const { status } = await MediaLibrary.requestPermissionsAsync(true);
-      if (status !== "granted") {
-        Alert.alert("Permiso", "Necesitamos permiso para guardar la foto.");
-        return;
-      }
-
-      const uri = await viewShotRef.current.capture();
-      await MediaLibrary.saveToLibraryAsync(uri);
-
-      Alert.alert(
-        "¡Éxito!",
-        "El póster se guardó en tu galería y el entrenamiento ha finalizado.",
-        [
-          {
-            text: "Excelente",
-            onPress: () => ejecutarFinalizacion(), // Ejecuta el cierre de entrenamiento
-          },
-        ],
-      );
-    } catch (error) {
-      console.error(error);
-      Alert.alert("Error", "Hubo un problema al guardar la imagen.");
-    }
-  };
-
   const descartarEntrenamiento = () => {
     Alert.alert(
-      "Descartar Entreno",
-      "¿Seguro que querés descartar este entrenamiento? Perderás el progreso de hoy.",
+      "Descartar entreno",
+      "¿Seguro que querés cancelar la sesión? Se perderá el progreso de hoy.",
       [
         { text: "Cancelar", style: "cancel" },
         {
@@ -724,12 +704,11 @@ export default function PantallaRutina() {
           onPress: async () => {
             await AsyncStorage.removeItem("@rutina_activa");
             await AsyncStorage.removeItem("@descanso_activo");
-            Notifications.cancelAllScheduledNotificationsAsync();
-            const resetDatos = ejerciciosSeleccionados.map((ej) => ({
+            const reset = ejerciciosSeleccionados.map((ej) => ({
               ...ej,
               series: ej.series.map((s: any) => ({ ...s, completada: false })),
             }));
-            guardarRutina(resetDatos);
+            guardarRutina(reset);
             setRutinaActiva(false);
             setTiempoGlobal(0);
             setActivo(false);
@@ -764,13 +743,12 @@ export default function PantallaRutina() {
       );
       await AsyncStorage.removeItem("@rutina_activa");
       await AsyncStorage.removeItem("@descanso_activo");
-      Notifications.cancelAllScheduledNotificationsAsync();
 
-      const resetDatos = ejerciciosSeleccionados.map((ej) => ({
+      const reset = ejerciciosSeleccionados.map((ej) => ({
         ...ej,
         series: ej.series.map((s: any) => ({ ...s, completada: false })),
       }));
-      guardarRutina(resetDatos);
+      guardarRutina(reset);
 
       setRutinaActiva(false);
       setTiempoGlobal(0);
@@ -783,12 +761,9 @@ export default function PantallaRutina() {
       setModalCompartirVisible(false);
       setModalTerminarVisible(false);
       router.back();
-    } catch (error) {
-      console.log(error);
-      Alert.alert(
-        "Error",
-        "Hubo un problema al guardar la rutina en el calendario.",
-      );
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Error", "No se pudo guardar la rutina en tu historial.");
     }
   };
 
@@ -797,69 +772,122 @@ export default function PantallaRutina() {
       style={styles.botonEliminarSwipe}
       onPress={() => eliminarSerie(idEjercicio, idSerie)}
     >
-      <Text style={styles.textoEliminarSwipe}>Eliminar</Text>
+      <MaterialCommunityIcons name="trash-can-outline" size={20} color="#FFF" />
     </TouchableOpacity>
   );
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: UI.bgApp }}>
       <Stack.Screen options={{ headerShown: false }} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
       >
-        <View style={styles.container}>
+        <View
+          style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}
+        >
+          {/* HEADER PRINCIPAL */}
           <View style={styles.header}>
             <TouchableOpacity
               onPress={() => router.back()}
-              style={styles.botonAtrasCabecera}
+              style={styles.btnNavCircular}
             >
-              <Text style={styles.iconoAtras}>˅</Text>
+              <MaterialCommunityIcons
+                name="chevron-left"
+                size={26}
+                color={UI.textPrimary}
+              />
             </TouchableOpacity>
 
-            <Text style={styles.tituloPrincipal}>
-              {rutinaActiva ? "Entreno" : rutina}
-            </Text>
+            <View style={styles.contenedorTituloHeader}>
+              <Text style={styles.tituloPrincipal} numberOfLines={1}>
+                {rutinaActiva ? "Entrenamiento" : String(rutina)}
+              </Text>
+              {rutinaActiva && (
+                <View style={styles.badgeEnVivo}>
+                  <View style={styles.puntoPulsante} />
+                  <Text style={styles.textoEnVivo}>EN VIVO</Text>
+                </View>
+              )}
+            </View>
 
             {rutinaActiva ? (
-              <TouchableOpacity
-                style={styles.botonTerminarCabecera}
-                onPress={terminarEntrenamiento}
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
               >
-                <Text style={styles.textoTerminarCabecera}>Terminar</Text>
-              </TouchableOpacity>
+                {/* BOTÓN TEMPORIZADOR PARALELO */}
+                <TouchableOpacity
+                  style={[
+                    styles.btnTimerHeaderPill,
+                    timerGlobalActivo && styles.btnTimerHeaderPillActivo,
+                  ]}
+                  onPress={() => {
+                    if (timerGlobalActivo) {
+                      setTimerGlobalActivo(false);
+                      setSegundosGlobales(0);
+                      AsyncStorage.removeItem("@timer_global_activo");
+                    } else {
+                      setModalTimerGlobalVisible(true);
+                    }
+                  }}
+                >
+                  <MaterialCommunityIcons
+                    name={timerGlobalActivo ? "timer" : "timer-outline"}
+                    size={16}
+                    color={
+                      timerGlobalActivo ? UI.accentPrimary : UI.textSecondary
+                    }
+                  />
+                  {timerGlobalActivo && (
+                    <Text style={styles.textoTimerHeader}>
+                      {formatearDescanso(segundosGlobales)}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+
+                {/* BOTÓN TERMINAR */}
+                <TouchableOpacity
+                  style={styles.btnTerminarHeader}
+                  onPress={terminarEntrenamiento}
+                >
+                  <Text style={styles.textoTerminarHeader}>Terminar</Text>
+                </TouchableOpacity>
+              </View>
             ) : (
-              <View style={{ width: 80 }} />
+              <View style={{ width: 44 }} />
             )}
           </View>
 
+          {/* PANEL DE MÉTRICAS HUD */}
           {rutinaActiva && (
-            <View style={styles.filaEstadisticas}>
-              <View style={styles.cajaEstadistica}>
-                <Text style={styles.labelEstadistica}>Duración</Text>
-                <Text style={styles.valorEstadisticaAzul}>
+            <View style={styles.metricasHud}>
+              <View style={styles.columnaMetrica}>
+                <Text style={styles.labelMetrica}>DURACIÓN</Text>
+                <Text
+                  style={[styles.valorMetrica, { color: UI.accentPrimary }]}
+                >
                   {formatearTiempoGlobal(tiempoGlobal)}
                 </Text>
               </View>
-              <View style={styles.cajaEstadistica}>
-                <Text style={styles.labelEstadistica}>Volumen</Text>
-                <Text style={styles.valorEstadistica}>
-                  {calcularVolumen()} kg
-                </Text>
+              <View style={styles.separadorMetrica} />
+              <View style={styles.columnaMetrica}>
+                <Text style={styles.labelMetrica}>VOLUMEN</Text>
+                <Text style={styles.valorMetrica}>{calcularVolumen()} kg</Text>
               </View>
-              <View style={styles.cajaEstadistica}>
-                <Text style={styles.labelEstadistica}>Series</Text>
-                <Text style={styles.valorEstadistica}>{calcularSeries()}</Text>
+              <View style={styles.separadorMetrica} />
+              <View style={styles.columnaMetrica}>
+                <Text style={styles.labelMetrica}>SERIES</Text>
+                <Text style={styles.valorMetrica}>{calcularSeries()}</Text>
               </View>
             </View>
           )}
 
+          {/* BOTÓN INICIAR SESIÓN (CUANDO NO ESTÁ ACTIVA) */}
           {!rutinaActiva && (
             <TouchableOpacity
-              style={[
-                styles.botonEmpezarGrande,
-                { flexDirection: "row", justifyContent: "center" },
-              ]}
+              activeOpacity={0.85}
+              style={styles.btnIniciarGrande}
               onPress={() => {
                 setRutinaActiva(true);
                 setTiempoGlobal(0);
@@ -870,43 +898,45 @@ export default function PantallaRutina() {
               }}
             >
               <MaterialCommunityIcons
-                name="play"
-                size={20}
-                color={COLORES.textoBlanco}
+                name="play-circle"
+                size={22}
+                color="#FFF"
                 style={{ marginRight: 8 }}
               />
-              <Text style={styles.textoBotonEmpezar}>
-                Empezar Entrenamiento
-              </Text>
+              <Text style={styles.textoBtnIniciar}>Iniciar entrenamiento</Text>
             </TouchableOpacity>
           )}
 
+          {/* LISTA DE EJERCICIOS (Se ajusta al teclado dinámicamente) */}
           <FlatList
             data={ejerciciosSeleccionados}
             keyExtractor={(item) => item.id}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: 150 }}
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={true}
+            contentContainerStyle={{
+              paddingTop: 10,
+              // Le damos un respiro enorme extra cuando el teclado está abierto
+              paddingBottom: tecladoVisible ? 280 : 160,
+            }}
             ListFooterComponent={
               <TouchableOpacity
-                style={styles.botonAgregarEjercicioFlotante}
+                activeOpacity={0.8}
+                style={styles.btnAgregarEjercicioDashed}
                 onPress={() => setModalVisible(true)}
               >
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <MaterialCommunityIcons
-                    name="plus"
-                    size={18}
-                    color={COLORES.azulHevy}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text style={styles.textoBotonEjercicio}>
-                    Añadir Ejercicio
-                  </Text>
-                </View>
+                <MaterialCommunityIcons
+                  name="plus"
+                  size={20}
+                  color={UI.accentPrimary}
+                />
+                <Text style={styles.textoBtnAgregarEjercicio}>
+                  Añadir ejercicio
+                </Text>
               </TouchableOpacity>
             }
-            renderItem={({ item, index }) => {
-              const descansoActual =
-                item.descanso !== undefined ? item.descanso : 120;
+            renderItem={({ item }) => {
+              const descansoActual = item.descanso ?? 120;
               const datosCompletos = TODOS_LOS_EJERCICIOS.find(
                 (dbEj) => dbEj.nombre === item.nombre,
               );
@@ -915,95 +945,122 @@ export default function PantallaRutina() {
 
               return (
                 <View style={styles.tarjetaEjercicio}>
+                  {/* CABECERA DE LA TARJETA */}
                   <View style={styles.cabeceraTarjeta}>
                     <TouchableOpacity
-                      style={styles.contenedorNombreImagen}
+                      style={styles.identificadorEjercicio}
                       onPress={() => setEjercicioDetalle(datosCompletos)}
+                      activeOpacity={0.7}
                     >
                       {urlMiniatura ? (
                         <Image
                           source={{ uri: urlMiniatura }}
-                          style={styles.imagenMini}
+                          style={styles.avatarMiniatura}
                         />
                       ) : (
-                        <View
-                          style={[
-                            styles.imagenMini,
-                            { justifyContent: "center", alignItems: "center" },
-                          ]}
-                        >
+                        <View style={styles.avatarMiniaturaPlaceholder}>
                           <MaterialCommunityIcons
                             name="dumbbell"
-                            size={20}
-                            color={COLORES.grisOscuro}
+                            size={18}
+                            color={UI.textSecondary}
                           />
                         </View>
                       )}
+
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.textoTarjeta} numberOfLines={2}>
+                        <Text
+                          style={styles.nombreEjercicioTitulo}
+                          numberOfLines={1}
+                        >
                           {item.nombre}
                         </Text>
                         <TextInput
-                          style={styles.inputNotas}
-                          placeholder="Agregar notas aquí..."
-                          placeholderTextColor={COLORES.grisOscuro}
+                          style={styles.inputNotasModerno}
+                          placeholder="Notas de técnica o sensaciones..."
+                          placeholderTextColor={UI.textMuted}
                           value={item.notas || ""}
                           onChangeText={(texto) =>
                             actualizarNotaEjercicio(item.id, texto)
                           }
-                          multiline={true}
+                          multiline={false}
                         />
-                        <TouchableOpacity
-                          onPress={() => {
-                            setTempMinutos(Math.floor(descansoActual / 60));
-                            setTempSegundos(descansoActual % 60);
-                            setEjercicioEditandoDescanso(item.id);
-                          }}
-                          style={[
-                            styles.botonEditarDescanso,
-                            { flexDirection: "row", alignItems: "center" },
-                          ]}
-                        >
-                          <MaterialCommunityIcons
-                            name="timer-outline"
-                            size={14}
-                            color={COLORES.grisClaro}
-                            style={{ marginRight: 4 }}
-                          />
-                          <Text style={styles.textoEditarDescanso}>
-                            Descanso: {formatearDescanso(descansoActual)}
-                          </Text>
-                        </TouchableOpacity>
                       </View>
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                      style={styles.botonOpcionesMenu}
-                      onPress={() => setOpcionesEjercicioId(item.id)}
-                    >
-                      <MaterialCommunityIcons
-                        name="dots-vertical"
-                        size={24}
-                        color={COLORES.grisOscuro}
-                      />
-                    </TouchableOpacity>
+                    <View style={styles.accionesCabeceraEjercicio}>
+                      <TouchableOpacity
+                        style={styles.pillDescanso}
+                        onPress={() => {
+                          setTempMinutos(Math.floor(descansoActual / 60));
+                          setTempSegundos(descansoActual % 60);
+                          setEjercicioEditandoDescanso(item.id);
+                        }}
+                      >
+                        <MaterialCommunityIcons
+                          name="timer-outline"
+                          size={13}
+                          color={UI.accentPrimary}
+                        />
+                        <Text style={styles.textoPillDescanso}>
+                          {formatearDescanso(descansoActual)}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={styles.btnMenuOpciones}
+                        onPress={() => setOpcionesEjercicioId(item.id)}
+                      >
+                        <MaterialCommunityIcons
+                          name="dots-horizontal"
+                          size={22}
+                          color={UI.textSecondary}
+                        />
+                      </TouchableOpacity>
+                    </View>
                   </View>
 
-                  <View style={styles.filaCabeceraSeries}>
-                    <Text style={styles.textoCabeceraSerie}>SERIE</Text>
-                    <Text style={styles.textoCabeceraSerieAnterior}>
+                  {/* CABECERA DE LA TABLA DE SERIES */}
+                  <View style={styles.filaHeaderTabla}>
+                    <Text
+                      style={[
+                        styles.thTexto,
+                        { width: 44, textAlign: "center" },
+                      ]}
+                    >
+                      SET
+                    </Text>
+                    <Text
+                      style={[styles.thTexto, { flex: 1, textAlign: "center" }]}
+                    >
                       ANTERIOR
                     </Text>
-                    <Text style={styles.textoCabeceraSerie}>KG</Text>
-                    <Text style={styles.textoCabeceraSerie}>REPS</Text>
-                    <MaterialCommunityIcons
-                      name="check"
-                      size={16}
-                      color={COLORES.grisOscuro}
-                      style={styles.textoCabeceraSerieCheck}
-                    />
+                    <Text
+                      style={[
+                        styles.thTexto,
+                        { width: 70, textAlign: "center" },
+                      ]}
+                    >
+                      KG
+                    </Text>
+                    <Text
+                      style={[
+                        styles.thTexto,
+                        { width: 70, textAlign: "center" },
+                      ]}
+                    >
+                      REPS
+                    </Text>
+                    <Text
+                      style={[
+                        styles.thTexto,
+                        { width: 46, textAlign: "center" },
+                      ]}
+                    >
+                      ✓
+                    </Text>
                   </View>
 
+                  {/* FILAS DE SERIES */}
                   {item.series.map((serie: any, idx: number) => {
                     const anterior = obtenerSerieAnterior(item.nombre, idx);
                     const recordLogrado = esRecord(
@@ -1025,33 +1082,46 @@ export default function PantallaRutina() {
                             serie.completada && styles.filaSerieCompletada,
                           ]}
                         >
-                          <View style={styles.contenedorIndiceSerie}>
-                            <Text style={styles.numeroSerie}>{idx + 1}</Text>
+                          <View style={styles.cajaNumeroSerie}>
+                            <Text
+                              style={[
+                                styles.numeroSerieTexto,
+                                serie.completada && { color: UI.accentSuccess },
+                              ]}
+                            >
+                              {idx + 1}
+                            </Text>
                           </View>
-                          <Text style={styles.textoAnterior}>
-                            {anterior
-                              ? `${anterior.kg}kg x ${anterior.reps}`
-                              : "-"}
-                          </Text>
+
+                          <View style={styles.cajaAnterior}>
+                            <Text style={styles.textoAnteriorValor}>
+                              {anterior
+                                ? `${anterior.kg} kg × ${anterior.reps}`
+                                : "—"}
+                            </Text>
+                          </View>
+
                           <TextInput
                             style={[
-                              styles.inputSerie,
-                              serie.completada && styles.inputSerieCompletada,
+                              styles.inputLedger,
+                              serie.completada && styles.inputLedgerCompletado,
                             ]}
                             placeholder="0"
+                            placeholderTextColor={UI.textMuted}
                             keyboardType="numeric"
                             value={serie.kg}
                             onChangeText={(t) =>
                               actualizarSerie(item.id, serie.id, "kg", t)
                             }
-                            editable={true}
                           />
+
                           <TextInput
                             style={[
-                              styles.inputSerie,
-                              serie.completada && styles.inputSerieCompletada,
+                              styles.inputLedger,
+                              serie.completada && styles.inputLedgerCompletado,
                             ]}
                             placeholder="0"
+                            placeholderTextColor={UI.textMuted}
                             keyboardType="numeric"
                             value={serie.reps}
                             onChangeText={(t) =>
@@ -1059,48 +1129,46 @@ export default function PantallaRutina() {
                             }
                             editable={!serie.completada}
                           />
-                          {rutinaActiva ? (
-                            <View
-                              style={{
-                                flexDirection: "row",
-                                alignItems: "center",
-                                width: "20%",
-                                justifyContent: "flex-end",
-                              }}
-                            >
-                              {serie.completada && recordLogrado && (
-                                <Text style={{ fontSize: 16, marginRight: 5 }}>
-                                  <MaterialCommunityIcons
-                                    name="trophy"
-                                    size={20}
-                                    color="#FFD700"
-                                  />
-                                </Text>
-                              )}
+
+                          <View style={styles.cajaAccionCheck}>
+                            {rutinaActiva ? (
                               <TouchableOpacity
+                                activeOpacity={0.7}
                                 style={[
-                                  styles.botonCheck,
-                                  serie.completada && styles.botonCheckActivo,
-                                  { marginLeft: 0 },
+                                  styles.btnCheckLedger,
+                                  serie.completada &&
+                                    styles.btnCheckLedgerActivo,
                                 ]}
                                 onPress={() => toggleSerie(item.id, serie.id)}
                               >
-                                <MaterialCommunityIcons
-                                  name="check"
-                                  size={16}
-                                  color={COLORES.textoBlanco}
-                                />
+                                {serie.completada && recordLogrado ? (
+                                  <MaterialCommunityIcons
+                                    name="trophy"
+                                    size={16}
+                                    color="#000"
+                                  />
+                                ) : (
+                                  <MaterialCommunityIcons
+                                    name="check"
+                                    size={16}
+                                    color={
+                                      serie.completada ? "#FFF" : UI.textMuted
+                                    }
+                                  />
+                                )}
                               </TouchableOpacity>
-                            </View>
-                          ) : (
-                            <View style={styles.botonCheckPlaceHolder} />
-                          )}
+                            ) : (
+                              <View style={styles.placeholderCheck} />
+                            )}
+                          </View>
                         </View>
                       </Swipeable>
                     );
                   })}
+
+                  {/* AGREGAR SERIE */}
                   <TouchableOpacity
-                    style={styles.botonAgregarSerie}
+                    style={styles.btnAgregarSerieFila}
                     onPress={() => {
                       const d = ejerciciosSeleccionados.map((e) =>
                         e.id === item.id
@@ -1122,8 +1190,13 @@ export default function PantallaRutina() {
                       guardarRutina(d);
                     }}
                   >
-                    <Text style={styles.textoAgregarSerie}>
-                      + Agregar Serie
+                    <MaterialCommunityIcons
+                      name="plus"
+                      size={16}
+                      color={UI.textSecondary}
+                    />
+                    <Text style={styles.textoAgregarSerieFila}>
+                      Añadir serie
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1131,112 +1204,112 @@ export default function PantallaRutina() {
             }}
           />
 
-          {(activo || segundos > 0) && rutinaActiva && (
+          {/* DOCK INFERIOR (Se oculta inteligentemente al escribir) */}
+          {(activo || segundos > 0) && rutinaActiva && !tecladoVisible && (
             <View
               style={[
-                styles.barraTimerInferior,
-                { paddingBottom: insets.bottom > 0 ? insets.bottom + 10 : 15 },
+                styles.dockTimerFlotante,
+                { paddingBottom: insets.bottom > 0 ? insets.bottom + 8 : 16 },
               ]}
             >
-              <TouchableOpacity
-                style={styles.btnRestarSumar}
-                onPress={() =>
-                  setSegundos((s) => {
-                    const n = Math.max(0, s - 15);
-                    if (activo) {
-                      AsyncStorage.setItem(
-                        "@descanso_activo",
-                        JSON.stringify({ endTime: Date.now() + n * 1000 }),
-                      );
-                      if (n > 0) programarNotificacionFin(n);
-                      else Notifications.cancelAllScheduledNotificationsAsync();
-                    }
-                    return n;
-                  })
-                }
-              >
-                <Text style={styles.textoBtnTimer}>-15</Text>
-              </TouchableOpacity>
-
-              <Text
-                style={[
-                  styles.textoTimerGigante,
-                  !activo && { color: COLORES.grisClaro },
-                ]}
-              >
-                {formatearDescanso(segundos)}
-              </Text>
-
-              <TouchableOpacity
-                style={styles.btnRestarSumar}
-                onPress={() =>
-                  setSegundos((s) => {
-                    const n = s + 15;
-                    if (activo) {
-                      AsyncStorage.setItem(
-                        "@descanso_activo",
-                        JSON.stringify({ endTime: Date.now() + n * 1000 }),
-                      );
-                      programarNotificacionFin(n);
-                    }
-                    return n;
-                  })
-                }
-              >
-                <Text style={styles.textoBtnTimer}>+15</Text>
-              </TouchableOpacity>
-
-              <View style={styles.filaBotonesAccionTimer}>
+              <View style={styles.dockTimerContenido}>
                 <TouchableOpacity
-                  style={[
-                    styles.btnPausarTimer,
-                    !activo && { borderColor: COLORES.azulHevy },
-                  ]}
-                  onPress={togglePausaDescanso}
+                  style={styles.btnMicroAjuste}
+                  onPress={() =>
+                    setSegundos((s) => {
+                      const n = Math.max(0, s - 15);
+                      if (activo) {
+                        AsyncStorage.setItem(
+                          "@descanso_activo",
+                          JSON.stringify({ endTime: Date.now() + n * 1000 }),
+                        );
+                      }
+                      return n;
+                    })
+                  }
                 >
-                  <MaterialCommunityIcons
-                    name={activo ? "pause" : "play"}
-                    size={20}
-                    color={!activo ? COLORES.azulHevy : COLORES.textoBlanco}
-                  />
+                  <Text style={styles.textoMicroAjuste}>-15</Text>
                 </TouchableOpacity>
 
+                <View style={styles.columnaTiempoDock}>
+                  <Text style={styles.etiquetaDock}>DESCANSO</Text>
+                  <Text
+                    style={[
+                      styles.numeroTimerDock,
+                      !activo && { color: UI.textMuted },
+                    ]}
+                  >
+                    {formatearDescanso(segundos)}
+                  </Text>
+                </View>
+
                 <TouchableOpacity
-                  style={styles.btnOmitir}
-                  onPress={() => {
-                    setSegundos(0);
-                    setActivo(false);
-                    Vibration.vibrate([100]);
-                    AsyncStorage.removeItem("@descanso_activo");
-                    Notifications.cancelAllScheduledNotificationsAsync();
-                  }}
+                  style={styles.btnMicroAjuste}
+                  onPress={() =>
+                    setSegundos((s) => {
+                      const n = s + 15;
+                      if (activo) {
+                        AsyncStorage.setItem(
+                          "@descanso_activo",
+                          JSON.stringify({ endTime: Date.now() + n * 1000 }),
+                        );
+                      }
+                      return n;
+                    })
+                  }
                 >
-                  <Text style={styles.textoBtnOmitir}>Omitir</Text>
+                  <Text style={styles.textoMicroAjuste}>+15</Text>
                 </TouchableOpacity>
+
+                <View style={styles.accionesDock}>
+                  <TouchableOpacity
+                    style={[
+                      styles.btnPlayPausaDock,
+                      !activo && { borderColor: UI.accentPrimary },
+                    ]}
+                    onPress={togglePausaDescanso}
+                  >
+                    <MaterialCommunityIcons
+                      name={activo ? "pause" : "play"}
+                      size={20}
+                      color={!activo ? UI.accentPrimary : "#FFF"}
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.btnOmitirDock}
+                    onPress={() => {
+                      setSegundos(0);
+                      setActivo(false);
+                      Vibration.vibrate(50);
+                      AsyncStorage.removeItem("@descanso_activo");
+                    }}
+                  >
+                    <Text style={styles.textoBtnOmitirDock}>Saltar</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
           )}
 
           {/* ======================================================== */}
-          {/* ======================= MODALES ========================== */}
+          {/* MODALES DEL SISTEMA (REFINADOS) */}
           {/* ======================================================== */}
 
-          {/* 1. MODAL DE OPCIONES DEL EJERCICIO */}
+          {/* 1. OPCIONES DEL EJERCICIO */}
           <Modal
             animationType="fade"
             transparent={true}
             visible={!!opcionesEjercicioId}
             onRequestClose={() => setOpcionesEjercicioId(null)}
           >
-            <View style={styles.modalOscuro}>
-              <View style={styles.cajaOpcionesMenu}>
-                <View style={styles.indicadorDrag} />
-                <Text style={styles.tituloOpciones}>
-                  Opciones del Ejercicio
-                </Text>
+            <View style={styles.backdropModal}>
+              <View style={styles.sheetModal}>
+                <View style={styles.handleSheet} />
+                <Text style={styles.tituloSheet}>Opciones de ejercicio</Text>
 
                 <TouchableOpacity
-                  style={styles.botonMenuOpcion}
+                  style={styles.opcionFilaSheet}
                   onPress={() => {
                     setOpcionesEjercicioId(null);
                     setModalReordenarVisible(true);
@@ -1245,52 +1318,57 @@ export default function PantallaRutina() {
                   <MaterialCommunityIcons
                     name="swap-vertical"
                     size={20}
-                    color={COLORES.textoBlanco}
-                    style={styles.textoMenuIcono}
+                    color={UI.textPrimary}
                   />
-                  <Text style={styles.textoMenuOpcion}>
-                    Reordenar Ejercicios
+                  <Text style={styles.textoOpcionSheet}>
+                    Reordenar ejercicios
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={styles.botonMenuOpcion}
+                  style={styles.opcionFilaSheet}
                   onPress={() => prepararReemplazo(opcionesEjercicioId!)}
                 >
                   <MaterialCommunityIcons
-                    name="swap-horizontal"
+                    name="sync"
                     size={20}
-                    color={COLORES.textoBlanco}
-                    style={styles.textoMenuIcono}
+                    color={UI.textPrimary}
                   />
-                  <Text style={styles.textoMenuOpcion}>
-                    Reemplazar Ejercicio
+                  <Text style={styles.textoOpcionSheet}>
+                    Reemplazar por otro
                   </Text>
                 </TouchableOpacity>
+
                 <TouchableOpacity
-                  style={[styles.botonMenuOpcion, { borderBottomWidth: 0 }]}
+                  style={[styles.opcionFilaSheet, { borderBottomWidth: 0 }]}
                   onPress={() => eliminarEjercicio(opcionesEjercicioId!)}
                 >
+                  <MaterialCommunityIcons
+                    name="trash-can-outline"
+                    size={20}
+                    color={UI.accentDanger}
+                  />
                   <Text
                     style={[
-                      styles.textoMenuOpcion,
-                      { color: COLORES.rojoPeligro },
+                      styles.textoOpcionSheet,
+                      { color: UI.accentDanger },
                     ]}
                   >
-                    Eliminar Ejercicio
+                    Eliminar ejercicio
                   </Text>
                 </TouchableOpacity>
+
                 <TouchableOpacity
-                  style={styles.botonCancelarOpciones}
+                  style={styles.btnCancelarSheet}
                   onPress={() => setOpcionesEjercicioId(null)}
                 >
-                  <Text style={styles.textoCancelarOpciones}>Cancelar</Text>
+                  <Text style={styles.textoBtnCancelarSheet}>Cerrar</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </Modal>
 
-          {/* 2. MODAL PARA REORDENAR EJERCICIOS */}
+          {/* 2. REORDENAR */}
           <Modal
             animationType="slide"
             transparent={true}
@@ -1298,22 +1376,21 @@ export default function PantallaRutina() {
             onRequestClose={() => setModalReordenarVisible(false)}
           >
             <GestureHandlerRootView style={{ flex: 1 }}>
-              <View style={styles.modalContainer}>
+              <View style={styles.backdropModal}>
                 <View
                   style={[
-                    styles.modalContenido,
-                    {
-                      paddingBottom:
-                        insets.bottom > 0 ? insets.bottom + 20 : 20,
-                    },
+                    styles.sheetModalGrande,
+                    { paddingBottom: insets.bottom + 20 },
                   ]}
                 >
-                  <View style={styles.modalCabecera}>
-                    <Text style={styles.modalTitulo}>Reordenar</Text>
+                  <View style={styles.cabeceraModalStandard}>
+                    <Text style={styles.tituloModalStandard}>
+                      Organizar rutina
+                    </Text>
                     <TouchableOpacity
                       onPress={() => setModalReordenarVisible(false)}
                     >
-                      <Text style={styles.textoCerrar}>Listo</Text>
+                      <Text style={styles.linkAccionAzul}>Listo</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -1324,93 +1401,53 @@ export default function PantallaRutina() {
                       guardarRutina(data);
                     }}
                     keyExtractor={(item) => item.id}
-                    contentContainerStyle={{ paddingBottom: 80 }}
-                    renderItem={({ item, drag, isActive }) => {
-                      const dbEj = TODOS_LOS_EJERCICIOS.find(
-                        (e) => e.nombre === item.nombre,
-                      );
-                      const thumb = dbEj?.imagenUrl || dbEj?.gifUrl;
-                      return (
-                        <ScaleDecorator>
+                    renderItem={({ item, drag, isActive }) => (
+                      <ScaleDecorator>
+                        <TouchableOpacity
+                          activeOpacity={1}
+                          onLongPress={drag}
+                          disabled={isActive}
+                          style={[
+                            styles.itemDragFila,
+                            isActive && { backgroundColor: UI.bgPill },
+                          ]}
+                        >
                           <TouchableOpacity
-                            activeOpacity={1}
-                            onLongPress={drag}
-                            disabled={isActive}
-                            style={[
-                              styles.itemReordenar,
-                              {
-                                backgroundColor: isActive
-                                  ? COLORES.fondoInputSeries
-                                  : "transparent",
-                              },
-                            ]}
+                            style={styles.btnBorrarMini}
+                            onPress={() => eliminarEjercicio(item.id)}
                           >
-                            <View
-                              style={{
-                                flexDirection: "row",
-                                alignItems: "center",
-                                flex: 1,
-                              }}
-                            >
-                              <TouchableOpacity
-                                style={styles.circuloRojoRemover}
-                                onPress={() => eliminarEjercicio(item.id)}
-                              >
-                                <MaterialCommunityIcons
-                                  name="minus"
-                                  size={16}
-                                  color={COLORES.rojoPeligro}
-                                />
-                              </TouchableOpacity>
-                              {thumb ? (
-                                <Image
-                                  source={{ uri: thumb }}
-                                  style={styles.imagenMiniCatalogo}
-                                />
-                              ) : (
-                                <View
-                                  style={[
-                                    styles.imagenMiniCatalogo,
-                                    {
-                                      backgroundColor: COLORES.fondoInput,
-                                      justifyContent: "center",
-                                      alignItems: "center",
-                                    },
-                                  ]}
-                                >
-                                  <MaterialCommunityIcons
-                                    name="dumbbell"
-                                    size={20}
-                                    color={COLORES.grisOscuro}
-                                  />
-                                </View>
-                              )}
-                              <Text
-                                style={[styles.textoEjercicioDB, { flex: 1 }]}
-                                numberOfLines={2}
-                              >
-                                {item.nombre}
-                              </Text>
-                            </View>
-                            <TouchableOpacity onPressIn={drag}>
-                              <MaterialCommunityIcons
-                                name="menu"
-                                size={24}
-                                color={COLORES.grisClaro}
-                                style={{ paddingHorizontal: 10 }}
-                              />
-                            </TouchableOpacity>
+                            <MaterialCommunityIcons
+                              name="minus"
+                              size={16}
+                              color={UI.accentDanger}
+                            />
                           </TouchableOpacity>
-                        </ScaleDecorator>
-                      );
-                    }}
+                          <Text
+                            style={styles.textoDragNombre}
+                            numberOfLines={1}
+                          >
+                            {item.nombre}
+                          </Text>
+                          <TouchableOpacity
+                            onPressIn={drag}
+                            style={{ padding: 6 }}
+                          >
+                            <MaterialCommunityIcons
+                              name="drag"
+                              size={22}
+                              color={UI.textMuted}
+                            />
+                          </TouchableOpacity>
+                        </TouchableOpacity>
+                      </ScaleDecorator>
+                    )}
                   />
                 </View>
               </View>
             </GestureHandlerRootView>
           </Modal>
 
-          {/* 3. MODAL CATÁLOGO HEVY */}
+          {/* 3. CATÁLOGO */}
           <Modal
             animationType="slide"
             transparent={false}
@@ -1420,34 +1457,24 @@ export default function PantallaRutina() {
               setEjercicioAReemplazar(null);
             }}
           >
-            <View style={{ flex: 1, backgroundColor: "#000" }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  paddingHorizontal: 20,
-                  paddingTop: 50,
-                  paddingBottom: 15,
-                }}
-              >
+            <View
+              style={[
+                styles.pantallaModalCompleta,
+                { paddingTop: Math.max(insets.top, 20) },
+              ]}
+            >
+              <View style={styles.navBarCatalogo}>
                 <TouchableOpacity
                   onPress={() => {
                     setModalVisible(false);
                     setEjercicioAReemplazar(null);
                   }}
                 >
-                  <Text style={{ color: "#3b82f6", fontSize: 16 }}>
-                    Cancelar
-                  </Text>
+                  <Text style={styles.linkCancelar}>Cancelar</Text>
                 </TouchableOpacity>
 
-                <Text
-                  style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}
-                >
-                  {ejercicioAReemplazar
-                    ? "Reemplazar Ejercicio"
-                    : "Agregar Ejercicio"}
+                <Text style={styles.tituloNavCatalogo}>
+                  {ejercicioAReemplazar ? "Reemplazar ejercicio" : "Biblioteca"}
                 </Text>
 
                 <TouchableOpacity
@@ -1463,110 +1490,89 @@ export default function PantallaRutina() {
                     setTimeout(() => setModalCrearEjercicioVisible(true), 300);
                   }}
                 >
-                  <Text style={{ color: "#3b82f6", fontSize: 16 }}>Crear</Text>
+                  <Text style={styles.linkAccionAzul}>Crear</Text>
                 </TouchableOpacity>
               </View>
 
-              <View style={{ paddingHorizontal: 20, marginBottom: 15 }}>
-                <View
-                  style={{
-                    backgroundColor: "#1c1c1e",
-                    borderRadius: 10,
-                    paddingHorizontal: 15,
-                    paddingVertical: 12,
-                    flexDirection: "row",
-                    alignItems: "center",
-                  }}
-                >
-                  <MaterialCommunityIcons
-                    name="magnify"
-                    size={20}
-                    color="#666"
-                    style={{ marginRight: 10 }}
-                  />
-                  <TextInput
-                    placeholder="Buscar ejercicio"
-                    placeholderTextColor="#666"
-                    style={{ color: "#fff", fontSize: 16, flex: 1 }}
-                    value={busquedaCatalog}
-                    onChangeText={setBusquedaCatalog}
-                  />
-                </View>
+              {/* Búsqueda */}
+              <View style={styles.cajaInputBusqueda}>
+                <MaterialCommunityIcons
+                  name="magnify"
+                  size={20}
+                  color={UI.textMuted}
+                />
+                <TextInput
+                  placeholder="Buscar por nombre..."
+                  placeholderTextColor={UI.textMuted}
+                  style={styles.inputBusqueda}
+                  value={busquedaCatalog}
+                  onChangeText={setBusquedaCatalog}
+                />
               </View>
 
-              {/* FILTROS HORIZONTALES (Mis Ejercicios / Equipamiento / Músculo) */}
-              <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
+              {/* Chips de filtro horizontal */}
+              <View style={styles.filaFiltrosHorizontal}>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 10 }}
+                  contentContainerStyle={{ gap: 8 }}
                 >
                   <TouchableOpacity
-                    style={{
-                      backgroundColor: verMisEjercicios
-                        ? COLORES.azulHevy
-                        : "#1c1c1e",
-                      paddingVertical: 10,
-                      paddingHorizontal: 15,
-                      borderRadius: 10,
-                    }}
+                    style={[
+                      styles.chipFiltro,
+                      verMisEjercicios && styles.chipFiltroActivo,
+                    ]}
                     onPress={() => setVerMisEjercicios(!verMisEjercicios)}
                   >
                     <Text
-                      style={{
-                        color: verMisEjercicios ? "#fff" : COLORES.azulHevy,
-                        fontSize: 14,
-                      }}
+                      style={[
+                        styles.textoChipFiltro,
+                        verMisEjercicios && styles.textoChipFiltroActivo,
+                      ]}
                     >
-                      Mis Ejercicios
+                      Mis ejercicios
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={{
-                      backgroundColor: "#1c1c1e",
-                      paddingVertical: 10,
-                      paddingHorizontal: 15,
-                      borderRadius: 10,
-                    }}
+                    style={[
+                      styles.chipFiltro,
+                      filtroEquipamientoCat !== "Todo Equipamiento" &&
+                        styles.chipFiltroActivo,
+                    ]}
                     onPress={() => {
                       setBusquedaSubModal("");
                       setTipoSelectorAbierto("filtroEquipoCat");
                     }}
                   >
                     <Text
-                      style={{
-                        color:
-                          filtroEquipamientoCat === "Todo Equipamiento"
-                            ? "#fff"
-                            : COLORES.azulHevy,
-                        fontSize: 14,
-                      }}
+                      style={[
+                        styles.textoChipFiltro,
+                        filtroEquipamientoCat !== "Todo Equipamiento" &&
+                          styles.textoChipFiltroActivo,
+                      ]}
                     >
                       {filtroEquipamientoCat}
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={{
-                      backgroundColor: "#1c1c1e",
-                      paddingVertical: 10,
-                      paddingHorizontal: 15,
-                      borderRadius: 10,
-                    }}
+                    style={[
+                      styles.chipFiltro,
+                      filtroMusculoCat !== "Todos Músculos" &&
+                        styles.chipFiltroActivo,
+                    ]}
                     onPress={() => {
                       setBusquedaSubModal("");
                       setTipoSelectorAbierto("filtroMusculoCat");
                     }}
                   >
                     <Text
-                      style={{
-                        color:
-                          filtroMusculoCat === "Todos Músculos"
-                            ? "#fff"
-                            : COLORES.azulHevy,
-                        fontSize: 14,
-                      }}
+                      style={[
+                        styles.textoChipFiltro,
+                        filtroMusculoCat !== "Todos Músculos" &&
+                          styles.textoChipFiltroActivo,
+                      ]}
                     >
                       {filtroMusculoCat}
                     </Text>
@@ -1574,147 +1580,61 @@ export default function PantallaRutina() {
                 </ScrollView>
               </View>
 
-              <Text
-                style={{
-                  color: "#666",
-                  fontSize: 14,
-                  paddingHorizontal: 20,
-                  marginBottom: 15,
-                }}
-              >
-                Catálogo
-              </Text>
-
               <FlatList
                 data={ejerciciosFiltrados}
                 keyExtractor={(e) => e.id}
                 contentContainerStyle={{
-                  paddingHorizontal: 20,
-                  paddingBottom: 50,
+                  paddingHorizontal: 16,
+                  paddingBottom: 60,
                 }}
                 ListEmptyComponent={
-                  <Text
-                    style={{
-                      color: "#666",
-                      textAlign: "center",
-                      marginTop: 20,
-                    }}
-                  >
-                    No se encontraron ejercicios
+                  <Text style={styles.textoVacio}>
+                    No encontramos ejercicios con ese criterio.
                   </Text>
                 }
                 renderItem={({ item }) => {
-                  const miniaturaCatalogo = item.imagenUrl || item.gifUrl;
+                  const thumb = item.imagenUrl || item.gifUrl;
                   return (
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        paddingVertical: 12,
-                        borderBottomWidth: 1,
-                        borderBottomColor: "rgba(255,255,255,0.05)",
-                      }}
-                    >
+                    <View style={styles.itemFilaCatalogo}>
                       <TouchableOpacity
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          flex: 1,
-                        }}
+                        style={styles.toqueEjercicioCatalogo}
                         onPress={() => agregarEjercicio(item)}
                       >
-                        <View
-                          style={{
-                            width: 50,
-                            height: 50,
-                            borderRadius: 25,
-                            backgroundColor: "#1c1c1e",
-                            marginRight: 15,
-                            overflow: "hidden",
-                          }}
-                        >
-                          {miniaturaCatalogo ? (
+                        <View style={styles.miniaturaCatalogoContenedor}>
+                          {thumb ? (
                             <Image
-                              source={{ uri: miniaturaCatalogo }}
+                              source={{ uri: thumb }}
                               style={{ width: "100%", height: "100%" }}
                             />
                           ) : (
-                            <View
-                              style={{
-                                flex: 1,
-                                justifyContent: "center",
-                                alignItems: "center",
-                              }}
-                            >
-                              <MaterialCommunityIcons
-                                name="dumbbell"
-                                size={24}
-                                color="#666"
-                              />
-                            </View>
+                            <MaterialCommunityIcons
+                              name="dumbbell"
+                              size={20}
+                              color={UI.textMuted}
+                            />
                           )}
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text
-                            style={{
-                              color: "#fff",
-                              fontSize: 16,
-                              marginBottom: 4,
-                            }}
-                          >
+                          <Text style={styles.nombreItemCatalogo}>
                             {item.nombre}
                           </Text>
-                          <Text style={{ color: "#666", fontSize: 14 }}>
-                            {item.musculo}
+                          <Text style={styles.subItemCatalogo}>
+                            {item.musculo} • {item.equipamiento || "Sin equipo"}
                           </Text>
                         </View>
                       </TouchableOpacity>
 
                       {item.id.includes("custom") && (
-                        <View style={{ flexDirection: "row" }}>
-                          <TouchableOpacity
-                            style={styles.botonTachoDB}
-                            onPress={() => {
-                              setEjercicioEditandoId(item.id);
-                              setNuevoNombreEjercicio(item.nombre);
-                              setNuevoMusculoEjercicio(item.musculo);
-                              setNuevoEquipamiento(
-                                item.equipamiento || "Ninguno",
-                              );
-                              setNuevoMediaUrl(item.imagenUrl || "");
-                              setNuevaDescripcion(item.descripcion || "");
-                              const secundariosPrevios = item.musculosTrabajados
-                                ? item.musculosTrabajados.slice(1)
-                                : [];
-                              setNuevosMusculosSecundarios(secundariosPrevios);
-                              setModalCrearEjercicioVisible(true);
-                            }}
-                          >
-                            <Text
-                              style={{
-                                color: COLORES.azulHevy,
-                                fontWeight: "bold",
-                                fontSize: 12,
-                              }}
-                            >
-                              EDITAR
-                            </Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={styles.botonTachoDB}
-                            onPress={() => eliminarEjercicioDeDB(item.id)}
-                          >
-                            <Text
-                              style={{
-                                color: COLORES.rojoPeligro,
-                                fontWeight: "bold",
-                                fontSize: 12,
-                              }}
-                            >
-                              ELIMINAR
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
+                        <TouchableOpacity
+                          style={styles.btnTachoCustom}
+                          onPress={() => eliminarEjercicioDeDB(item.id)}
+                        >
+                          <MaterialCommunityIcons
+                            name="trash-can-outline"
+                            size={18}
+                            color={UI.accentDanger}
+                          />
+                        </TouchableOpacity>
                       )}
                     </View>
                   );
@@ -1723,314 +1643,25 @@ export default function PantallaRutina() {
             </View>
           </Modal>
 
-          {/* 4. MODAL CREAR EJERCICIO HEVY */}
-          <Modal
-            animationType="slide"
-            transparent={false}
-            visible={modalCrearEjercicioVisible}
-            onRequestClose={() => setModalCrearEjercicioVisible(false)}
-          >
-            <View style={{ flex: 1, backgroundColor: "#000" }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  paddingHorizontal: 20,
-                  paddingTop: 50,
-                  paddingBottom: 15,
-                  borderBottomWidth: 1,
-                  borderBottomColor: "#111",
-                }}
-              >
-                <TouchableOpacity
-                  onPress={() => setModalCrearEjercicioVisible(false)}
-                  style={{ padding: 10, marginLeft: -10 }}
-                >
-                  <MaterialCommunityIcons
-                    name="arrow-left"
-                    size={24}
-                    color="#fff"
-                  />
-                </TouchableOpacity>
-                <Text
-                  style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}
-                >
-                  {ejercicioEditandoId ? "Editar Ejercicio" : "Crear Ejercicio"}
-                </Text>
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: COLORES.azulHevy,
-                    paddingHorizontal: 16,
-                    paddingVertical: 8,
-                    borderRadius: 8,
-                  }}
-                  onPress={crearEjercicioPersonalizado}
-                >
-                  <Text style={{ color: "#fff", fontWeight: "bold" }}>
-                    Guardar
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <TouchableOpacity
-                  style={{
-                    alignItems: "center",
-                    marginTop: 30,
-                    marginBottom: 30,
-                  }}
-                  onPress={seleccionarMedia}
-                >
-                  <View
-                    style={{
-                      width: 100,
-                      height: 100,
-                      borderRadius: 50,
-                      backgroundColor: "#1c1c1e",
-                      justifyContent: "center",
-                      alignItems: "center",
-                      overflow: "hidden",
-                      borderWidth: 1,
-                      borderColor: "#333",
-                    }}
-                  >
-                    {nuevoMediaUrl ? (
-                      <Image
-                        source={{ uri: nuevoMediaUrl }}
-                        style={{ width: "100%", height: "100%" }}
-                      />
-                    ) : (
-                      <MaterialCommunityIcons
-                        name="camera-plus"
-                        size={30}
-                        color="#fff"
-                      />
-                    )}
-                  </View>
-                  <Text
-                    style={{
-                      color: COLORES.azulHevy,
-                      fontSize: 14,
-                      marginTop: 15,
-                    }}
-                  >
-                    Añadir recurso
-                  </Text>
-                </TouchableOpacity>
-
-                <View style={{ paddingHorizontal: 20, marginBottom: 30 }}>
-                  <TextInput
-                    style={{
-                      color: "#fff",
-                      fontSize: 20,
-                      fontWeight: "bold",
-                      borderBottomWidth: 1,
-                      borderBottomColor: "#333",
-                      paddingBottom: 10,
-                    }}
-                    placeholder="Nombre de Ejercicio"
-                    placeholderTextColor="#666"
-                    value={nuevoNombreEjercicio}
-                    onChangeText={setNuevoNombreEjercicio}
-                  />
-                </View>
-
-                <View style={{ paddingHorizontal: 20 }}>
-                  <TouchableOpacity
-                    style={{
-                      borderBottomWidth: 1,
-                      borderBottomColor: "#111",
-                      paddingVertical: 15,
-                    }}
-                    onPress={() => setTipoSelectorAbierto("equipamiento")}
-                  >
-                    <Text
-                      style={{ color: "#fff", fontSize: 16, marginBottom: 5 }}
-                    >
-                      Equipamiento
-                    </Text>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color:
-                            nuevoEquipamiento === "Ninguno"
-                              ? COLORES.azulHevy
-                              : "#fff",
-                          fontSize: 14,
-                        }}
-                      >
-                        {nuevoEquipamiento === "Ninguno"
-                          ? "Seleccionar"
-                          : nuevoEquipamiento}
-                      </Text>
-                      <MaterialCommunityIcons
-                        name="chevron-right"
-                        size={20}
-                        color="#666"
-                      />
-                    </View>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={{
-                      borderBottomWidth: 1,
-                      borderBottomColor: "#111",
-                      paddingVertical: 15,
-                    }}
-                    onPress={() => setTipoSelectorAbierto("primario")}
-                  >
-                    <Text
-                      style={{ color: "#fff", fontSize: 16, marginBottom: 5 }}
-                    >
-                      Grupo Muscular Primario
-                    </Text>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                      }}
-                    >
-                      <Text style={{ color: "#fff", fontSize: 14 }}>
-                        {nuevoMusculoEjercicio}
-                      </Text>
-                      <MaterialCommunityIcons
-                        name="chevron-right"
-                        size={20}
-                        color="#666"
-                      />
-                    </View>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={{
-                      borderBottomWidth: 1,
-                      borderBottomColor: "#111",
-                      paddingVertical: 15,
-                    }}
-                    onPress={() => setTipoSelectorAbierto("secundario")}
-                  >
-                    <Text
-                      style={{ color: "#fff", fontSize: 16, marginBottom: 5 }}
-                    >
-                      Otros músculos
-                    </Text>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color:
-                            nuevosMusculosSecundarios.length === 0
-                              ? COLORES.azulHevy
-                              : "#fff",
-                          fontSize: 14,
-                        }}
-                      >
-                        {nuevosMusculosSecundarios.length === 0
-                          ? "Seleccionar (opcional)"
-                          : nuevosMusculosSecundarios.join(", ")}
-                      </Text>
-                      <MaterialCommunityIcons
-                        name="chevron-right"
-                        size={20}
-                        color="#666"
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </View>
-              </ScrollView>
-            </View>
-          </Modal>
-
-          {/* 5. SUB-MODAL DESLIZABLE (EQUIPAMIENTO / MUSCULOS / FILTROS) */}
+          {/* 4. SELECTOR DESLIZABLE (EQUIPO / MÚSCULO) */}
           <Modal
             animationType="slide"
             transparent={false}
             visible={!!tipoSelectorAbierto}
             onRequestClose={() => setTipoSelectorAbierto(null)}
           >
-            <View style={{ flex: 1, backgroundColor: "#000" }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  paddingHorizontal: 20,
-                  paddingTop: 50,
-                  paddingBottom: 15,
-                  borderBottomWidth: 1,
-                  borderBottomColor: "#111",
-                }}
-              >
+            <View
+              style={[
+                styles.pantallaModalCompleta,
+                { paddingTop: Math.max(insets.top, 20) },
+              ]}
+            >
+              <View style={styles.navBarCatalogo}>
                 <TouchableOpacity onPress={() => setTipoSelectorAbierto(null)}>
-                  <Text style={{ color: COLORES.azulHevy, fontSize: 16 }}>
-                    Cancelar
-                  </Text>
+                  <Text style={styles.linkCancelar}>Cerrar</Text>
                 </TouchableOpacity>
-                <Text
-                  style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}
-                >
-                  {tipoSelectorAbierto === "equipamiento" ||
-                  tipoSelectorAbierto === "filtroEquipoCat"
-                    ? "Equipamiento"
-                    : tipoSelectorAbierto === "primario" ||
-                        tipoSelectorAbierto === "filtroMusculoCat"
-                      ? "Grupo Muscular"
-                      : "Músculos Secundarios"}
-                </Text>
-                <TouchableOpacity onPress={() => setTipoSelectorAbierto(null)}>
-                  <Text
-                    style={{
-                      color: COLORES.azulHevy,
-                      fontSize: 16,
-                      fontWeight: "bold",
-                    }}
-                  >
-                    Listo
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View
-                style={{
-                  paddingHorizontal: 20,
-                  marginTop: 15,
-                  marginBottom: 15,
-                }}
-              >
-                <View
-                  style={{
-                    backgroundColor: "#1c1c1e",
-                    borderRadius: 10,
-                    paddingHorizontal: 15,
-                    paddingVertical: 10,
-                    flexDirection: "row",
-                    alignItems: "center",
-                  }}
-                >
-                  <MaterialCommunityIcons
-                    name="magnify"
-                    size={20}
-                    color="#666"
-                    style={{ marginRight: 10 }}
-                  />
-                  <TextInput
-                    placeholder="Buscar"
-                    placeholderTextColor="#666"
-                    style={{ color: "#fff", flex: 1 }}
-                    value={busquedaSubModal}
-                    onChangeText={setBusquedaSubModal}
-                  />
-                </View>
+                <Text style={styles.tituloNavCatalogo}>Seleccionar</Text>
+                <View style={{ width: 44 }} />
               </View>
 
               <FlatList
@@ -2042,171 +1673,127 @@ export default function PantallaRutina() {
                   item.toLowerCase().includes(busquedaSubModal.toLowerCase()),
                 )}
                 keyExtractor={(item) => item}
-                contentContainerStyle={{ paddingBottom: 50 }}
-                renderItem={({ item }) => {
-                  let estaSeleccionado = false;
-                  if (tipoSelectorAbierto === "equipamiento")
-                    estaSeleccionado = item === nuevoEquipamiento;
-                  if (tipoSelectorAbierto === "primario")
-                    estaSeleccionado = item === nuevoMusculoEjercicio;
-                  if (tipoSelectorAbierto === "secundario")
-                    estaSeleccionado = nuevosMusculosSecundarios.includes(item);
-                  if (tipoSelectorAbierto === "filtroEquipoCat")
-                    estaSeleccionado = item === filtroEquipamientoCat;
-                  if (tipoSelectorAbierto === "filtroMusculoCat")
-                    estaSeleccionado = item === filtroMusculoCat;
-
-                  return (
-                    <TouchableOpacity
-                      style={{
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        paddingVertical: 18,
-                        paddingHorizontal: 20,
-                        borderBottomWidth: 1,
-                        borderBottomColor: "#111",
-                      }}
-                      onPress={() => {
-                        if (tipoSelectorAbierto === "equipamiento") {
-                          setNuevoEquipamiento(item);
-                          setTipoSelectorAbierto(null);
-                        } else if (tipoSelectorAbierto === "primario") {
-                          setNuevoMusculoEjercicio(item);
-                          setTipoSelectorAbierto(null);
-                        } else if (tipoSelectorAbierto === "secundario") {
-                          toggleMusculoSecundario(item);
-                        } else if (tipoSelectorAbierto === "filtroEquipoCat") {
-                          setFiltroEquipamientoCat(item);
-                          setTipoSelectorAbierto(null);
-                        } else if (tipoSelectorAbierto === "filtroMusculoCat") {
-                          setFiltroMusculoCat(item);
-                          setTipoSelectorAbierto(null);
-                        }
-                      }}
-                    >
-                      <Text style={{ color: "#fff", fontSize: 16 }}>
-                        {item}
-                      </Text>
-                      {estaSeleccionado && (
-                        <MaterialCommunityIcons
-                          name="check"
-                          size={24}
-                          color={COLORES.azulHevy}
-                        />
-                      )}
-                    </TouchableOpacity>
-                  );
-                }}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={styles.filaSeleccionSimple}
+                    onPress={() => {
+                      if (tipoSelectorAbierto === "equipamiento") {
+                        setNuevoEquipamiento(item);
+                        setTipoSelectorAbierto(null);
+                      } else if (tipoSelectorAbierto === "primario") {
+                        setNuevoMusculoEjercicio(item);
+                        setTipoSelectorAbierto(null);
+                      } else if (tipoSelectorAbierto === "secundario") {
+                        toggleMusculoSecundario(item);
+                      } else if (tipoSelectorAbierto === "filtroEquipoCat") {
+                        setFiltroEquipamientoCat(item);
+                        setTipoSelectorAbierto(null);
+                      } else if (tipoSelectorAbierto === "filtroMusculoCat") {
+                        setFiltroMusculoCat(item);
+                        setTipoSelectorAbierto(null);
+                      }
+                    }}
+                  >
+                    <Text style={styles.textoOpcionSimple}>{item}</Text>
+                    <MaterialCommunityIcons
+                      name="chevron-right"
+                      size={20}
+                      color={UI.textMuted}
+                    />
+                  </TouchableOpacity>
+                )}
               />
             </View>
           </Modal>
 
-          {/* 6. MODAL DETALLE DE EJERCICIO (FOTO/GIF) */}
+          {/* 5. MODAL DETALLE DE EJERCICIO */}
           <Modal
             animationType="fade"
             transparent={true}
             visible={!!ejercicioDetalle}
             onRequestClose={() => setEjercicioDetalle(null)}
           >
-            <View style={styles.modalOscuro}>
-              <View style={styles.cajaDetalle}>
-                <Text style={styles.tituloModalDetalle}>
+            <View style={styles.backdropModal}>
+              <View style={styles.sheetDetalle}>
+                <Text style={styles.tituloDetalleEjercicio}>
                   {ejercicioDetalle?.nombre}
                 </Text>
                 {(() => {
-                  const urlMediaDetalle =
+                  const media =
                     ejercicioDetalle?.gifUrl || ejercicioDetalle?.imagenUrl;
-                  if (urlMediaDetalle)
+                  if (media)
                     return (
                       <Image
-                        source={{ uri: urlMediaDetalle }}
-                        style={styles.gifEstilo}
+                        source={{ uri: media }}
+                        style={styles.mediaDetalle}
                       />
                     );
                   return null;
                 })()}
+
                 {ejercicioDetalle?.descripcion ? (
-                  <>
-                    <Text style={styles.subtituloDetalle}>Instrucciones:</Text>
-                    <ScrollView style={{ maxHeight: 120, marginBottom: 15 }}>
-                      <Text style={styles.textoDescripcion}>
-                        {ejercicioDetalle.descripcion}
-                      </Text>
-                    </ScrollView>
-                  </>
-                ) : null}
-                {ejercicioDetalle?.musculosTrabajados &&
-                ejercicioDetalle.musculosTrabajados.length > 0 ? (
-                  <>
-                    <Text style={styles.subtituloDetalle}>
-                      Músculos trabajados:
+                  <ScrollView style={{ maxHeight: 120, marginVertical: 12 }}>
+                    <Text style={styles.cuerpoDescripcion}>
+                      {ejercicioDetalle.descripcion}
                     </Text>
-                    <View style={styles.filaMusculos}>
-                      {ejercicioDetalle.musculosTrabajados.map((m: string) => (
-                        <View key={m} style={styles.tagMusculo}>
-                          <Text style={styles.textoTag}>{m}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  </>
+                  </ScrollView>
                 ) : null}
+
                 <TouchableOpacity
-                  style={styles.botonCerrarDetalle}
+                  style={styles.btnCerrarGenerico}
                   onPress={() => setEjercicioDetalle(null)}
                 >
-                  <Text style={styles.textoCerrarDetalle}>Cerrar</Text>
+                  <Text style={styles.textoBtnCerrarGenerico}>Entendido</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </Modal>
 
-          {/* 7. MODAL EDITAR DESCANSO */}
+          {/* 6. MODAL EDITAR DESCANSO DE SERIE */}
           <Modal
             animationType="fade"
             transparent={true}
             visible={!!ejercicioEditandoDescanso}
             onRequestClose={() => setEjercicioEditandoDescanso(null)}
           >
-            <View style={styles.modalOscuro}>
-              <View style={styles.cajaDescanso}>
-                <Text style={styles.tituloCajaDescanso}>
-                  Descanso del Ejercicio
-                </Text>
-                <View style={styles.selectorPropio}>
-                  <View style={styles.columnaSelector}>
-                    <Text style={styles.labelSelector}>Minutos</Text>
-                    <View style={styles.controlesSelector}>
+            <View style={styles.backdropModal}>
+              <View style={styles.sheetModal}>
+                <Text style={styles.tituloSheet}>Tiempo de descanso</Text>
+                <View style={styles.filaControladoresTiempo}>
+                  <View style={styles.columnaStepper}>
+                    <Text style={styles.labelStepper}>MINUTOS</Text>
+                    <View style={styles.stepperBox}>
                       <TouchableOpacity
-                        style={styles.botonSelector}
+                        style={styles.btnStep}
                         onPress={() =>
                           setTempMinutos(Math.max(0, tempMinutos - 1))
                         }
                       >
                         <MaterialCommunityIcons
                           name="minus"
-                          size={20}
-                          color={COLORES.textoBlanco}
+                          size={18}
+                          color="#FFF"
                         />
                       </TouchableOpacity>
-                      <Text style={styles.numeroSelector}>{tempMinutos}</Text>
+                      <Text style={styles.valorStep}>{tempMinutos}</Text>
                       <TouchableOpacity
-                        style={styles.botonSelector}
+                        style={styles.btnStep}
                         onPress={() => setTempMinutos(tempMinutos + 1)}
                       >
                         <MaterialCommunityIcons
                           name="plus"
-                          size={20}
-                          color={COLORES.textoBlanco}
+                          size={18}
+                          color="#FFF"
                         />
                       </TouchableOpacity>
                     </View>
                   </View>
-                  <View style={styles.columnaSelector}>
-                    <Text style={styles.labelSelector}>Segundos</Text>
-                    <View style={styles.controlesSelector}>
+
+                  <View style={styles.columnaStepper}>
+                    <Text style={styles.labelStepper}>SEGUNDOS</Text>
+                    <View style={styles.stepperBox}>
                       <TouchableOpacity
-                        style={styles.botonSelector}
+                        style={styles.btnStep}
                         onPress={() =>
                           setTempSegundos(
                             tempSegundos === 0 ? 45 : tempSegundos - 15,
@@ -2215,13 +1802,13 @@ export default function PantallaRutina() {
                       >
                         <MaterialCommunityIcons
                           name="minus"
-                          size={20}
-                          color={COLORES.textoBlanco}
+                          size={18}
+                          color="#FFF"
                         />
                       </TouchableOpacity>
-                      <Text style={styles.numeroSelector}>{tempSegundos}</Text>
+                      <Text style={styles.valorStep}>{tempSegundos}</Text>
                       <TouchableOpacity
-                        style={styles.botonSelector}
+                        style={styles.btnStep}
                         onPress={() =>
                           setTempSegundos(
                             tempSegundos === 45 ? 0 : tempSegundos + 15,
@@ -2230,24 +1817,132 @@ export default function PantallaRutina() {
                       >
                         <MaterialCommunityIcons
                           name="plus"
-                          size={20}
-                          color={COLORES.textoBlanco}
+                          size={18}
+                          color="#FFF"
                         />
                       </TouchableOpacity>
                     </View>
                   </View>
                 </View>
+
                 <TouchableOpacity
-                  style={styles.botonOkDescanso}
+                  style={styles.btnConfirmarTiempo}
                   onPress={guardarDescansoPersonalizado}
                 >
-                  <Text style={styles.textoOkDescanso}>Guardar Tiempo</Text>
+                  <Text style={styles.textoConfirmarTiempo}>
+                    Guardar descanso
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
           </Modal>
 
-          {/* 8. PANTALLA DE RESUMEN (GUARDAR) */}
+          {/* 7. MODAL TEMPORIZADOR PARALELO (HEADER) */}
+          <Modal
+            animationType="fade"
+            transparent={true}
+            visible={modalTimerGlobalVisible}
+            onRequestClose={() => setModalTimerGlobalVisible(false)}
+          >
+            <View style={styles.backdropModal}>
+              <View style={styles.sheetModal}>
+                <Text style={styles.tituloSheet}>Temporizador adicional</Text>
+                <View style={styles.filaControladoresTiempo}>
+                  <View style={styles.columnaStepper}>
+                    <Text style={styles.labelStepper}>MINUTOS</Text>
+                    <View style={styles.stepperBox}>
+                      <TouchableOpacity
+                        style={styles.btnStep}
+                        onPress={() =>
+                          setTempGlobalMinutos(
+                            Math.max(0, tempGlobalMinutos - 1),
+                          )
+                        }
+                      >
+                        <MaterialCommunityIcons
+                          name="minus"
+                          size={18}
+                          color="#FFF"
+                        />
+                      </TouchableOpacity>
+                      <Text style={styles.valorStep}>{tempGlobalMinutos}</Text>
+                      <TouchableOpacity
+                        style={styles.btnStep}
+                        onPress={() =>
+                          setTempGlobalMinutos(tempGlobalMinutos + 1)
+                        }
+                      >
+                        <MaterialCommunityIcons
+                          name="plus"
+                          size={18}
+                          color="#FFF"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <View style={styles.columnaStepper}>
+                    <Text style={styles.labelStepper}>SEGUNDOS</Text>
+                    <View style={styles.stepperBox}>
+                      <TouchableOpacity
+                        style={styles.btnStep}
+                        onPress={() =>
+                          setTempGlobalSegundos(
+                            tempGlobalSegundos === 0
+                              ? 45
+                              : tempGlobalSegundos - 15,
+                          )
+                        }
+                      >
+                        <MaterialCommunityIcons
+                          name="minus"
+                          size={18}
+                          color="#FFF"
+                        />
+                      </TouchableOpacity>
+                      <Text style={styles.valorStep}>{tempGlobalSegundos}</Text>
+                      <TouchableOpacity
+                        style={styles.btnStep}
+                        onPress={() =>
+                          setTempGlobalSegundos(
+                            tempGlobalSegundos === 45
+                              ? 0
+                              : tempGlobalSegundos + 15,
+                          )
+                        }
+                      >
+                        <MaterialCommunityIcons
+                          name="plus"
+                          size={18}
+                          color="#FFF"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: "row", gap: 10, marginTop: 15 }}>
+                  <TouchableOpacity
+                    style={[
+                      styles.btnConfirmarTiempo,
+                      { flex: 1, backgroundColor: UI.bgPill },
+                    ]}
+                    onPress={() => setModalTimerGlobalVisible(false)}
+                  >
+                    <Text style={styles.textoConfirmarTiempo}>Cancelar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.btnConfirmarTiempo, { flex: 1 }]}
+                    onPress={iniciarTimerGlobal}
+                  >
+                    <Text style={styles.textoConfirmarTiempo}>Comenzar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
+
+          {/* 8. MODAL RESUMEN FINALIZACIÓN */}
           <Modal
             animationType="slide"
             transparent={false}
@@ -2257,355 +1952,93 @@ export default function PantallaRutina() {
               setRutinaActiva(true);
             }}
           >
-            <View style={styles.modalPantallaCompleta}>
-              <View style={styles.headerGuardar}>
+            <View
+              style={[
+                styles.pantallaModalCompleta,
+                { paddingTop: Math.max(insets.top, 20) },
+              ]}
+            >
+              <View style={styles.navBarCatalogo}>
                 <TouchableOpacity
                   onPress={() => {
                     setModalTerminarVisible(false);
                     setRutinaActiva(true);
                   }}
-                  style={{ padding: 10, marginLeft: -10 }}
                 >
-                  <Text
-                    style={{
-                      color: COLORES.rojoPeligro,
-                      fontWeight: "bold",
-                      fontSize: 14,
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    Atrás
-                  </Text>
+                  <Text style={styles.linkCancelar}>Volver</Text>
                 </TouchableOpacity>
-                <Text style={styles.tituloGuardar}>Guardar</Text>
-                <TouchableOpacity
-                  style={styles.botonGuardarTop}
-                  onPress={ejecutarFinalizacion}
-                >
-                  <Text style={styles.textoBotonGuardarTop}>Guardar</Text>
+                <Text style={styles.tituloNavCatalogo}>Resumen de sesión</Text>
+                <TouchableOpacity onPress={ejecutarFinalizacion}>
+                  <Text style={styles.linkAccionAzul}>Guardar</Text>
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-                <View style={{ padding: 20 }}>
-                  <Text style={styles.nombreRutinaGuardar}>{rutina}</Text>
+              <ScrollView style={{ padding: 20 }}>
+                <Text style={styles.tituloResumenRutina}>{rutina}</Text>
 
-                  <View style={styles.filaStatsGuardar}>
-                    <View style={styles.cajaStatGuardar}>
-                      <Text style={styles.labelStatGuardar}>Duración</Text>
-                      <Text style={styles.valorStatAzul}>
-                        {formatearTiempoGlobal(tiempoGlobal)}
-                      </Text>
-                    </View>
-                    <View style={styles.cajaStatGuardar}>
-                      <Text style={styles.labelStatGuardar}>Volumen</Text>
-                      <Text style={styles.valorStatGuardar}>
-                        {calcularVolumen()} kg
-                      </Text>
-                    </View>
-                    <View style={styles.cajaStatGuardar}>
-                      <Text style={styles.labelStatGuardar}>Series</Text>
-                      <Text style={styles.valorStatGuardar}>
-                        {calcularSeries()}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.separador} />
-
-                  <Text style={styles.valorStatAzul}>
-                    {new Date().toLocaleDateString("es-AR", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </Text>
-
-                  {recordsLogrados > 0 && (
-                    <View
+                <View style={styles.tarjetaStatsResumen}>
+                  <View style={styles.statResumenBloque}>
+                    <Text style={styles.labelStatResumen}>DURACIÓN</Text>
+                    <Text
                       style={[
-                        styles.cajaRecordsGuardar,
-                        { alignSelf: "flex-start" },
+                        styles.valorStatResumen,
+                        { color: UI.accentPrimary },
                       ]}
                     >
-                      <MaterialCommunityIcons
-                        name="trophy"
-                        size={20}
-                        color="#FFD700"
-                        style={{ marginRight: 8 }}
-                      />
-                      <Text style={styles.textoRecordG}>
-                        ¡Rompiste {recordsLogrados} récord
-                        {recordsLogrados > 1 ? "s" : ""} personal
-                        {recordsLogrados > 1 ? "es" : ""} hoy!
-                      </Text>
-                    </View>
-                  )}
-
-                  <View style={styles.separador} />
-
-                  <Text style={styles.labelStatGuardar}>Descripción</Text>
-                  <TextInput
-                    style={styles.inputNotasEntrenamiento}
-                    placeholder="¿Cómo ha ido tu entrenamiento? Deja algunas notas aquí..."
-                    placeholderTextColor="#666"
-                    multiline={true}
-                    value={notasEntreno}
-                    onChangeText={setNotasEntreno}
-                  />
-
-                  <View style={styles.separador} />
-
-                  <TouchableOpacity
-                    style={styles.botonCompartirTexto}
-                    onPress={() => setModalCompartirVisible(true)}
-                  >
-                    <View
-                      style={{ flexDirection: "row", alignItems: "center" }}
-                    >
-                      <MaterialCommunityIcons
-                        name="camera-outline"
-                        size={18}
-                        color={COLORES.azulHevy}
-                        style={{ marginRight: 6 }}
-                      />
-                      <Text style={styles.textoCompartirTexto}>
-                        Crear Foto para Historia
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.botonDescartar}
-                    onPress={descartarEntrenamiento}
-                  >
-                    <Text style={styles.textoDescartar}>Descartar Entreno</Text>
-                  </TouchableOpacity>
-                </View>
-              </ScrollView>
-            </View>
-          </Modal>
-
-          {/* 9. PANTALLA COMPLETA DE EDICIÓN DE PÓSTER (SE ABRE DESDE LA DE GUARDAR) */}
-          <Modal
-            animationType="slide"
-            transparent={false}
-            visible={modalCompartirVisible}
-            onRequestClose={() => setModalCompartirVisible(false)}
-          >
-            <View style={styles.modalPantallaCompleta}>
-              <View style={styles.headerGuardar}>
-                <TouchableOpacity
-                  onPress={() => setModalCompartirVisible(false)}
-                  style={{ padding: 10, marginLeft: -10 }}
-                >
-                  <Text
-                    style={{
-                      color: COLORES.rojoPeligro,
-                      fontWeight: "bold",
-                      fontSize: 14,
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    Atrás
-                  </Text>
-                </TouchableOpacity>
-                <Text style={styles.tituloGuardar}>Compartir Logro</Text>
-                <TouchableOpacity
-                  style={styles.botonGuardarTop}
-                  onPress={guardarEnGaleria}
-                >
-                  <Text style={styles.textoBotonGuardarTop}>Guardar</Text>
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                bounces={false}
-                scrollEnabled={scrollHabilitado}
-              >
-                <View style={styles.filaControlesFoto}>
-                  <TouchableOpacity
-                    style={[
-                      styles.botonControlPeque,
-                      { flexDirection: "row", alignItems: "center" },
-                    ]}
-                    onPress={elegirFondoFacha}
-                  >
-                    <MaterialCommunityIcons
-                      name={fondoFacha ? "image-edit-outline" : "image-plus"}
-                      size={16}
-                      color={COLORES.grisClaro}
-                      style={{ marginRight: 6 }}
-                    />
-                    <Text style={styles.textoControlPeque}>
-                      {fondoFacha ? "Cambiar Fondo" : "Poner Fondo"}
+                      {formatearTiempoGlobal(tiempoGlobal)}
                     </Text>
-                  </TouchableOpacity>
-
-                  <View style={styles.controlTamaño}>
-                    <TouchableOpacity
-                      onPress={() =>
-                        setEscalaStats((e) => Math.max(0.4, e - 0.1))
-                      }
-                      style={styles.botonZoom}
-                    >
-                      <Text style={styles.textoZoom}>-</Text>
-                    </TouchableOpacity>
-                    <Text style={styles.textoControlPeque}>Tamaño</Text>
-                    <TouchableOpacity
-                      onPress={() =>
-                        setEscalaStats((e) => Math.min(2, e + 0.1))
-                      }
-                      style={styles.botonZoom}
-                    >
-                      <Text style={styles.textoZoom}>+</Text>
-                    </TouchableOpacity>
+                  </View>
+                  <View style={styles.statResumenBloque}>
+                    <Text style={styles.labelStatResumen}>VOLUMEN</Text>
+                    <Text style={styles.valorStatResumen}>
+                      {calcularVolumen()} kg
+                    </Text>
+                  </View>
+                  <View style={styles.statResumenBloque}>
+                    <Text style={styles.labelStatResumen}>SERIES</Text>
+                    <Text style={styles.valorStatResumen}>
+                      {calcularSeries()}
+                    </Text>
                   </View>
                 </View>
 
-                <View
-                  style={{
-                    width: anchoPantalla,
-                    height: altoHistoria,
-                    transform: [{ scale: escalaVisual }],
-                    marginTop: compensacionMargen,
-                    marginBottom: compensacionMargen,
-                    alignSelf: "center",
-                    borderRadius: 24,
-                    overflow: "hidden",
-                  }}
+                {recordsLogrados > 0 && (
+                  <View style={styles.bannerRecords}>
+                    <MaterialCommunityIcons
+                      name="trophy-variant"
+                      size={20}
+                      color={UI.accentGold}
+                    />
+                    <Text style={styles.textoBannerRecords}>
+                      ¡Felicitaciones! Superaste {recordsLogrados} récord
+                      {recordsLogrados > 1 ? "s" : ""} hoy.
+                    </Text>
+                  </View>
+                )}
+
+                <Text style={styles.seccionLabel}>NOTAS GENERALES</Text>
+                <TextInput
+                  style={styles.areaTextoNotas}
+                  placeholder="Escribí sensaciones sobre pesos, energía o recuperación..."
+                  placeholderTextColor={UI.textMuted}
+                  multiline={true}
+                  value={notasEntreno}
+                  onChangeText={setNotasEntreno}
+                />
+
+                <TouchableOpacity
+                  style={styles.btnDescartarSesion}
+                  onPress={descartarEntrenamiento}
                 >
-                  <ViewShot
-                    ref={viewShotRef}
-                    options={{ format: "png", quality: 1.0 }}
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      backgroundColor: "#121212",
-                    }}
-                  >
-                    <ImageBackground
-                      source={fondoFacha ? { uri: fondoFacha } : undefined}
-                      style={{ flex: 1, justifyContent: "center" }}
-                      imageStyle={{
-                        opacity: 0.4,
-                        backgroundColor: "#000",
-                        resizeMode: "cover",
-                      }}
-                    >
-                      <Animated.View
-                        {...panResponder.panHandlers}
-                        style={[
-                          pan.getLayout(),
-                          {
-                            transform: [{ scale: escalaStats }],
-                            alignItems: "center",
-                            padding: 20,
-                            width: "100%",
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.nombreRutinaGuardar,
-                            fondoFacha && styles.textoCentradoAdidas,
-                          ]}
-                        >
-                          {rutina}
-                        </Text>
-
-                        <View
-                          style={[styles.filaStatsGuardar, { width: "100%" }]}
-                        >
-                          <View
-                            style={[
-                              styles.cajaStatGuardar,
-                              fondoFacha && { alignItems: "center" },
-                            ]}
-                          >
-                            <Text style={styles.labelStatGuardar}>
-                              Duración
-                            </Text>
-                            <Text style={styles.valorStatAzul}>
-                              {formatearTiempoGlobal(tiempoGlobal)}
-                            </Text>
-                          </View>
-                          <View
-                            style={[
-                              styles.cajaStatGuardar,
-                              fondoFacha && { alignItems: "center" },
-                            ]}
-                          >
-                            <Text style={styles.labelStatGuardar}>Volumen</Text>
-                            <Text style={styles.valorStatGuardar}>
-                              {calcularVolumen()} kg
-                            </Text>
-                          </View>
-                          <View
-                            style={[
-                              styles.cajaStatGuardar,
-                              fondoFacha && { alignItems: "center" },
-                            ]}
-                          >
-                            <Text style={styles.labelStatGuardar}>Series</Text>
-                            <Text style={styles.valorStatGuardar}>
-                              {calcularSeries()}
-                            </Text>
-                          </View>
-                        </View>
-
-                        <View
-                          style={[
-                            styles.separador,
-                            fondoFacha && { opacity: 0 },
-                          ]}
-                        />
-
-                        <Text
-                          style={[
-                            styles.valorStatAzul,
-                            fondoFacha && styles.textoCentradoAdidas,
-                          ]}
-                        >
-                          {new Date().toLocaleDateString("es-AR", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </Text>
-
-                        {recordsLogrados > 0 && (
-                          <View
-                            style={[
-                              styles.cajaRecordsGuardar,
-                              fondoFacha && {
-                                alignSelf: "center",
-                                marginTop: 30,
-                              },
-                            ]}
-                          >
-                            <MaterialCommunityIcons
-                              name="trophy"
-                              size={20}
-                              color="#FFD700"
-                              style={{ marginRight: 8 }}
-                            />
-                            <Text style={styles.textoRecordG}>
-                              ¡Rompiste {recordsLogrados} récord
-                              {recordsLogrados > 1 ? "s" : ""} personal
-                              {recordsLogrados > 1 ? "es" : ""} hoy!
-                            </Text>
-                          </View>
-                        )}
-                      </Animated.View>
-                    </ImageBackground>
-                  </ViewShot>
-                </View>
+                  <MaterialCommunityIcons
+                    name="close-circle-outline"
+                    size={18}
+                    color={UI.accentDanger}
+                  />
+                  <Text style={styles.textoDescartarSesion}>
+                    Descartar entrenamiento
+                  </Text>
+                </TouchableOpacity>
               </ScrollView>
             </View>
           </Modal>
@@ -2615,1071 +2048,817 @@ export default function PantallaRutina() {
   );
 }
 
+// ==========================================
+// HELPERS FORMATO
+// ==========================================
 const formatearDescanso = (s: number) => {
   const mins = Math.floor(s / 60);
   const segs = s % 60;
   return `${mins}:${segs < 10 ? "0" : ""}${segs}`;
 };
+
 const formatearTiempoGlobal = (s: number) => {
   const horas = Math.floor(s / 3600);
   const mins = Math.floor((s % 3600) / 60);
   const segs = s % 60;
   if (horas > 0) return `${horas}h ${mins}m`;
-  return `${mins}m ${segs}s`;
+  return `${mins}m ${segs < 10 ? "0" : ""}${segs}s`;
 };
 
+// ==========================================
+// ESTILOS MODERNOS (LINEAR / HIG SPEC)
+// ==========================================
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORES.fondoApp,
-    paddingTop: 40,
+    backgroundColor: UI.bgApp,
   },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
   },
-  botonAtrasCabecera: {
-    padding: 10,
-    marginLeft: -10,
+  btnNavCircular: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
-  iconoAtras: {
-    color: COLORES.textoBlanco,
-    fontSize: 24,
-    fontWeight: "bold",
-    transform: [{ rotate: "90deg" }],
+  contenedorTituloHeader: {
+    flex: 1,
+    alignItems: "center",
+    paddingHorizontal: 10,
   },
   tituloPrincipal: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: COLORES.textoBlanco,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+    fontSize: 16,
+    fontWeight: "700",
+    color: UI.textPrimary,
+    letterSpacing: -0.3,
   },
-  botonTerminarCabecera: {
-    backgroundColor: COLORES.azulHevy,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  textoTerminarCabecera: {
-    color: COLORES.textoBlanco,
-    fontWeight: "900",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  filaEstadisticas: {
+  badgeEnVivo: {
     flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
+  },
+  puntoPulsante: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: UI.accentSuccess,
+  },
+  textoEnVivo: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: UI.accentSuccess,
+    letterSpacing: 0.5,
+  },
+  btnTimerHeaderPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: UI.bgCard,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    gap: 4,
+  },
+  btnTimerHeaderPillActivo: {
+    borderColor: UI.accentPrimary,
+    backgroundColor: "rgba(59, 130, 246, 0.1)",
+  },
+  textoTimerHeader: {
+    color: UI.accentPrimary,
+    fontSize: 13,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  btnTerminarHeader: {
+    backgroundColor: UI.accentPrimary,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 18,
+  },
+  textoTerminarHeader: {
+    color: "#FFF",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  metricasHud: {
+    flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-around",
-    paddingVertical: 20,
-    marginHorizontal: 15,
-    marginBottom: 15,
-    backgroundColor: "#1c1c1e",
-    borderRadius: 16,
+    backgroundColor: UI.bgCard,
+    marginHorizontal: 16,
+    marginVertical: 8,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
-  cajaEstadistica: {
-    alignItems: "flex-start",
-  },
-  labelEstadistica: {
-    color: COLORES.grisOscuro,
-    fontSize: 10,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    marginBottom: 6,
-    letterSpacing: 1.5,
-  },
-  valorEstadistica: {
-    color: COLORES.textoBlanco,
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-  valorEstadisticaAzul: {
-    color: COLORES.azulHevy,
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-  botonEmpezarGrande: {
-    backgroundColor: COLORES.verdeExito,
-    marginHorizontal: 20,
-    marginVertical: 15,
-    paddingVertical: 18,
-    borderRadius: 24,
+  columnaMetrica: {
     alignItems: "center",
   },
-  textoBotonEmpezar: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+  labelMetrica: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: UI.textMuted,
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+  valorMetrica: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: UI.textPrimary,
+    fontVariant: ["tabular-nums"],
+  },
+  separadorMetrica: {
+    width: 1,
+    height: 24,
+    backgroundColor: UI.borderSubtle,
+  },
+  btnIniciarGrande: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: UI.accentSuccess,
+    marginHorizontal: 16,
+    marginVertical: 12,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
+  textoBtnIniciar: {
+    color: "#FFF",
+    fontSize: 15,
+    fontWeight: "700",
   },
   tarjetaEjercicio: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: UI.bgCard,
+    marginHorizontal: 16,
+    marginBottom: 16,
     borderRadius: 16,
-    marginHorizontal: 15,
-    marginBottom: 20,
-    paddingTop: 20,
-    paddingBottom: 15,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    overflow: "hidden",
   },
   cabeceraTarjeta: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    paddingHorizontal: 15,
-    marginBottom: 15,
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
   },
-  contenedorNombreImagen: {
+  identificadorEjercicio: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
-    paddingRight: 10,
+    gap: 12,
   },
-  imagenMini: {
-    width: 45,
-    height: 45,
-    borderRadius: 12,
-    marginRight: 15,
-    backgroundColor: "rgba(255,255,255,0.05)",
+  avatarMiniatura: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: UI.bgInput,
   },
-  textoTarjeta: {
-    color: COLORES.azulHevy,
-    fontSize: 16,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  avatarMiniaturaPlaceholder: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: UI.bgInput,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  textoSubInfo: {
-    color: COLORES.grisOscuro,
+  nombreEjercicioTitulo: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: UI.textPrimary,
+  },
+  inputNotasModerno: {
     fontSize: 12,
-    marginVertical: 4,
-    fontWeight: "600",
-  },
-  inputNotas: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    marginVertical: 4,
-    fontWeight: "600",
+    color: UI.textSecondary,
     padding: 0,
-    minHeight: 20,
+    marginTop: 2,
   },
-  botonEditarDescanso: {
-    alignSelf: "flex-start",
-    paddingVertical: 4,
-  },
-  textoEditarDescanso: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  botonOpcionesMenu: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  textoOpcionesMenu: {
-    color: COLORES.grisOscuro,
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-  filaCabeceraSeries: {
+  accionesCabeceraEjercicio: {
     flexDirection: "row",
-    paddingHorizontal: 15,
-    marginBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    paddingBottom: 10,
+    alignItems: "center",
+    gap: 8,
   },
-  textoCabeceraSerie: {
-    color: COLORES.grisOscuro,
-    fontSize: 10,
-    fontWeight: "900",
-    width: "15%",
-    textAlign: "center",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  pillDescanso: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: UI.bgPill,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
-  textoCabeceraSerieAnterior: {
-    color: COLORES.grisOscuro,
-    fontSize: 10,
-    fontWeight: "900",
-    width: "35%",
-    textAlign: "center",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  textoPillDescanso: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: UI.textSecondary,
+    fontVariant: ["tabular-nums"],
   },
-  textoCabeceraSerieCheck: {
-    color: COLORES.grisOscuro,
+  btnMenuOpciones: {
+    padding: 4,
+  },
+  filaHeaderTabla: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    backgroundColor: "rgba(255,255,255,0.01)",
+  },
+  thTexto: {
     fontSize: 10,
-    fontWeight: "900",
-    width: "20%",
-    textAlign: "center",
-    paddingRight: 15,
-    letterSpacing: 1,
+    fontWeight: "800",
+    color: UI.textMuted,
+    letterSpacing: 0.5,
   },
   filaSerie: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 15,
-    backgroundColor: "transparent",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.03)",
   },
   filaSerieCompletada: {
-    backgroundColor: "rgba(46, 204, 113, 0.05)",
+    backgroundColor: "rgba(16, 185, 129, 0.04)",
   },
-  contenedorIndiceSerie: {
-    width: "15%",
+  cajaNumeroSerie: {
+    width: 44,
     alignItems: "center",
   },
-  numeroSerie: {
-    color: COLORES.grisClaro,
-    fontSize: 14,
-    fontWeight: "900",
+  numeroSerieTexto: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: UI.textMuted,
   },
-  textoAnterior: {
-    color: COLORES.grisOscuro,
+  cajaAnterior: {
+    flex: 1,
+    alignItems: "center",
+  },
+  textoAnteriorValor: {
     fontSize: 12,
-    fontWeight: "600",
-    width: "35%",
-    textAlign: "center",
+    color: UI.textMuted,
+    fontVariant: ["tabular-nums"],
   },
-  inputSerie: {
-    backgroundColor: "rgba(255,255,255,0.05)",
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    fontWeight: "bold",
-    textAlign: "center",
-    textAlignVertical: "center",
+  inputLedger: {
+    width: 70,
+    height: 36,
+    backgroundColor: UI.bgInput,
     borderRadius: 8,
-    width: "15%",
-    height: 40,
-    padding: 0,
-    marginHorizontal: "2.5%",
+    color: UI.textPrimary,
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    marginHorizontal: 3,
+    fontVariant: ["tabular-nums"],
   },
-  inputSerieCompletada: {
-    backgroundColor: "transparent",
+  inputLedgerCompletado: {
+    borderColor: "rgba(16, 185, 129, 0.2)",
+  },
+  cajaAccionCheck: {
+    width: 46,
+    alignItems: "center",
+  },
+  btnCheckLedger: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: UI.bgInput,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  btnCheckLedgerActivo: {
+    backgroundColor: UI.accentSuccess,
+    borderColor: UI.accentSuccess,
+  },
+  placeholderCheck: {
+    width: 32,
+    height: 32,
   },
   botonEliminarSwipe: {
-    backgroundColor: COLORES.rojoPeligro,
+    backgroundColor: UI.accentDanger,
     justifyContent: "center",
     alignItems: "center",
-    width: 80,
-    height: "100%",
-    borderRadius: 8,
-    marginVertical: 2,
+    width: 65,
+    marginVertical: 4,
+    borderRadius: 10,
   },
-  textoEliminarSwipe: {
-    color: COLORES.textoBlanco,
-    fontWeight: "900",
-    fontSize: 11,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  botonCheckPlaceHolder: {
-    width: "20%",
+  btnAgregarSerieFila: {
+    flexDirection: "row",
     alignItems: "center",
-  },
-  botonCheck: {
-    backgroundColor: "transparent",
-    borderWidth: 2,
-    borderColor: COLORES.grisOscuro,
-    width: 28,
-    height: 28,
     justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 14,
-    marginRight: 20,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: UI.borderSubtle,
+    gap: 6,
   },
-  botonCheckActivo: {
-    backgroundColor: COLORES.verdeExito,
-    borderColor: COLORES.verdeExito,
-  },
-  textoCheck: {
-    color: COLORES.textoBlanco,
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  botonAgregarSerie: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: "rgba(255,255,255,0.05)",
-    marginHorizontal: 15,
-    marginTop: 15,
-    padding: 12,
-    borderRadius: 20,
-    alignItems: "center",
-  },
-  textoAgregarSerie: {
-    color: COLORES.grisClaro,
-    fontSize: 11,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-  },
-  botonAgregarEjercicioFlotante: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: COLORES.azulHevy,
-    marginHorizontal: 20,
-    marginVertical: 10,
-    padding: 16,
-    borderRadius: 24,
-    alignItems: "center",
-  },
-  textoBotonEjercicio: {
-    color: COLORES.azulHevy,
+  textoAgregarSerieFila: {
     fontSize: 13,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+    fontWeight: "600",
+    color: UI.textSecondary,
   },
-  barraTimerInferior: {
+  btnAgregarEjercicioDashed: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 16,
+    marginVertical: 12,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: UI.accentPrimary,
+    gap: 8,
+    backgroundColor: "rgba(59, 130, 246, 0.04)",
+  },
+  textoBtnAgregarEjercicio: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: UI.accentPrimary,
+  },
+  dockTimerFlotante: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#1c1c1e",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 15,
+    backgroundColor: "#16161B",
     borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.05)",
+    borderTopColor: UI.borderSubtle,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    elevation: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
   },
-  btnRestarSumar: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 20,
-  },
-  textoBtnTimer: {
-    color: COLORES.textoBlanco,
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  textoTimerGigante: {
-    color: COLORES.textoBlanco,
-    fontSize: 32,
-    fontWeight: "900",
-    fontFamily: "monospace",
-    letterSpacing: 1,
-  },
-  filaBotonesAccionTimer: {
+  dockTimerContenido: {
     flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  btnMicroAjuste: {
+    backgroundColor: UI.bgCard,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  textoMicroAjuste: {
+    color: UI.textPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  columnaTiempoDock: {
+    alignItems: "center",
+  },
+  etiquetaDock: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: UI.textMuted,
+    letterSpacing: 0.6,
+  },
+  numeroTimerDock: {
+    fontSize: 26,
+    fontWeight: "900",
+    color: UI.textPrimary,
+    fontVariant: ["tabular-nums"],
+  },
+  accionesDock: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
-  btnPausarTimer: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    paddingVertical: 12,
-    paddingHorizontal: 15,
-    borderRadius: 20,
-    justifyContent: "center",
-  },
-  textoBtnPausar: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-  },
-  btnOmitir: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: COLORES.rojoPeligro,
-    paddingVertical: 12,
-    paddingHorizontal: 15,
-    borderRadius: 20,
-    justifyContent: "center",
-  },
-  textoBtnOmitir: {
-    color: COLORES.rojoPeligro,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-
-  modalOscuro: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.85)",
-  },
-  cajaOpcionesMenu: {
-    backgroundColor: "#1c1c1e",
-    width: "100%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 25,
-    paddingBottom: 40,
-  },
-  indicadorDrag: {
-    width: 40,
-    height: 4,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 2,
-    alignSelf: "center",
-    marginBottom: 25,
-  },
-  tituloOpciones: {
-    color: COLORES.textoBlanco,
-    fontSize: 13,
-    fontWeight: "900",
-    textAlign: "center",
-    textTransform: "uppercase",
-    marginBottom: 25,
-    letterSpacing: 1.5,
-  },
-  botonMenuOpcion: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-  },
-  textoMenuIcono: { fontSize: 18, marginRight: 15 },
-  textoMenuOpcion: {
-    color: COLORES.textoBlanco,
-    fontSize: 13,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  botonCancelarOpciones: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    padding: 15,
-    borderRadius: 20,
-    alignItems: "center",
-    marginTop: 25,
-  },
-  textoCancelarOpciones: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  modalContainer: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.85)",
-  },
-  modalContenido: {
-    backgroundColor: "#1c1c1e",
-    height: "85%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 25,
-  },
-  modalCabecera: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    paddingBottom: 15,
-  },
-  modalTitulo: {
-    color: COLORES.textoBlanco,
-    fontSize: 16,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-  },
-  textoCerrar: {
-    color: COLORES.azulHevy,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  contenedorFiltros: { marginBottom: 20 },
-  botonFiltro: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    marginRight: 10,
-  },
-  botonFiltroActivo: {
-    backgroundColor: COLORES.azulHevy,
-    borderColor: COLORES.azulHevy,
-  },
-  textoFiltro: {
-    color: COLORES.grisClaro,
-    fontWeight: "900",
-    fontSize: 11,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  textoFiltroActivo: {
-    color: COLORES.textoBlanco,
-    fontWeight: "900",
-    fontSize: 11,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  itemEjercicioDB: {
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  imagenMiniCatalogo: {
-    width: 45,
-    height: 45,
-    borderRadius: 12,
-    marginRight: 15,
-    backgroundColor: "rgba(255,255,255,0.05)",
-  },
-  textoEjercicioDB: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  textoMusculoDB: {
-    color: COLORES.grisOscuro,
-    fontSize: 11,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginTop: 4,
-  },
-  botonTachoDB: { padding: 10 },
-  cajaDescanso: {
-    backgroundColor: "#1c1c1e",
-    width: "100%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 25,
-    alignItems: "center",
-    paddingBottom: 40,
-  },
-  tituloCajaDescanso: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    marginBottom: 25,
-    textAlign: "center",
-    letterSpacing: 1.5,
-  },
-  selectorPropio: {
-    flexDirection: "row",
-    width: "100%",
-    justifyContent: "space-around",
-    marginBottom: 25,
-  },
-  columnaSelector: { alignItems: "center" },
-  labelSelector: {
-    color: COLORES.grisOscuro,
-    marginBottom: 12,
-    fontSize: 11,
-    fontWeight: "900",
-    textAlign: "center",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-  },
-  controlesSelector: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    borderRadius: 12,
-    padding: 5,
-  },
-  botonSelector: {
-    backgroundColor: COLORES.azulHevy,
+  btnPlayPausaDock: {
     width: 38,
     height: 38,
+    borderRadius: 10,
+    backgroundColor: UI.bgCard,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: 8,
-  },
-  textoBtnSelector: {
-    color: COLORES.textoBlanco,
-    fontSize: 20,
-    fontWeight: "bold",
-    marginTop: -2,
-  },
-  numeroSelector: {
-    color: COLORES.textoBlanco,
-    fontSize: 20,
-    fontWeight: "900",
-    width: 50,
-    textAlign: "center",
-  },
-  botonOkDescanso: {
-    backgroundColor: COLORES.azulHevy,
-    width: "100%",
-    paddingVertical: 15,
-    borderRadius: 20,
-    alignItems: "center",
-    marginTop: 15,
-  },
-  textoOkDescanso: {
-    color: COLORES.textoBlanco,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  cajaCrearEjercicioScroll: {
-    backgroundColor: "#1c1c1e",
-    width: "100%",
-    maxHeight: "85%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 25,
-  },
-  labelFormulario: {
-    color: COLORES.grisClaro,
-    fontSize: 11,
-    marginBottom: 8,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  botonSubirFoto: {
-    backgroundColor: "transparent",
-    padding: 18,
-    borderRadius: 20,
-    flex: 1,
-    alignItems: "center",
     borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "rgba(255,255,255,0.1)",
+    borderColor: UI.borderSubtle,
   },
-  textoSubirFoto: {
-    color: COLORES.grisClaro,
-    fontWeight: "900",
-    fontSize: 11,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  inputFormulario: {
-    backgroundColor: "#121212",
-    color: COLORES.textoBlanco,
-    padding: 15,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
-    fontSize: 14,
-    marginBottom: 20,
-  },
-  botonLlamarCrear: {
-    backgroundColor: "transparent",
-    padding: 15,
-    borderRadius: 20,
-    alignItems: "center",
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: COLORES.azulHevy,
-  },
-  textoLlamarCrear: {
-    color: COLORES.azulHevy,
-    fontSize: 11,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-  },
-  contenedorFiltrosCreacion: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 25,
-  },
-  botonFiltroCreacion: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  filaBotonesCrear: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 15,
-  },
-  botonCancelarCrear: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    flex: 1,
-    paddingVertical: 15,
-    borderRadius: 20,
-    alignItems: "center",
-    marginRight: 10,
-  },
-  textoCancelarCrear: {
-    color: COLORES.grisClaro,
-    fontSize: 12,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  botonGuardarCrear: {
-    backgroundColor: COLORES.azulHevy,
-    flex: 1,
-    paddingVertical: 15,
-    borderRadius: 20,
-    alignItems: "center",
-  },
-  cajaDetalle: {
-    backgroundColor: "#1c1c1e",
-    width: "90%",
-    borderRadius: 24,
-    padding: 25,
-    maxHeight: "80%",
-    alignSelf: "center",
-    marginTop: "auto",
-    marginBottom: "auto",
-  },
-  tituloModalDetalle: {
-    color: COLORES.textoBlanco,
-    fontSize: 16,
-    fontWeight: "900",
-    textAlign: "center",
-    textTransform: "uppercase",
-    marginBottom: 20,
-    letterSpacing: 1.5,
-  },
-  gifEstilo: {
-    width: "100%",
-    height: 200,
-    borderRadius: 16,
-    marginBottom: 20,
-    backgroundColor: "rgba(255,255,255,0.05)",
-  },
-  subtituloDetalle: {
-    color: COLORES.grisOscuro,
-    fontSize: 11,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-    marginTop: 5,
-    marginBottom: 10,
-  },
-  textoDescripcion: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    lineHeight: 22,
-  },
-  filaMusculos: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 5,
-    marginBottom: 15,
-  },
-  tagMusculo: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: COLORES.azulHevy,
+  btnOmitirDock: {
+    backgroundColor: "rgba(239, 68, 68, 0.1)",
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    paddingVertical: 9,
+    borderRadius: 10,
   },
-  textoTag: {
-    color: COLORES.azulHevy,
-    fontSize: 10,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  botonCerrarDetalle: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    padding: 15,
-    borderRadius: 20,
-    marginTop: 20,
-    alignItems: "center",
-  },
-  textoCerrarDetalle: {
-    color: COLORES.grisClaro,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  textoBtnOmitirDock: {
+    color: UI.accentDanger,
     fontSize: 12,
+    fontWeight: "700",
   },
-  itemReordenar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+  backdropModal: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(0,0,0,0.75)",
   },
-  circuloRojoRemover: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: COLORES.rojoPeligro,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 15,
+  sheetModal: {
+    backgroundColor: UI.bgCard,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    paddingBottom: 36,
+    borderTopWidth: 1,
+    borderTopColor: UI.borderSubtle,
   },
-  textoMenos: {
-    color: COLORES.rojoPeligro,
-    fontWeight: "900",
-    fontSize: 18,
-    marginTop: -2,
+  sheetModalGrande: {
+    backgroundColor: UI.bgCard,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    height: "75%",
+    borderTopWidth: 1,
+    borderTopColor: UI.borderSubtle,
   },
-  iconoDrag: {
-    color: COLORES.grisClaro,
-    fontSize: 24,
-    paddingHorizontal: 10,
-  },
-  cajaModal: {
-    backgroundColor: "#1c1c1e",
-    width: "85%",
-    borderRadius: 24,
-    padding: 25,
+  handleSheet: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: UI.borderSubtle,
     alignSelf: "center",
-    marginTop: "auto",
-    marginBottom: "auto",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
+    marginBottom: 16,
   },
-  tituloModalExito: {
-    color: COLORES.textoBlanco,
-    fontSize: 16,
-    fontWeight: "900",
-    marginBottom: 15,
-    textTransform: "uppercase",
+  tituloSheet: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: UI.textPrimary,
     textAlign: "center",
-    letterSpacing: 1.5,
-  },
-  textoDescripcionExito: {
-    color: COLORES.grisClaro,
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 22,
-    marginBottom: 25,
-  },
-  filaResumenModal: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 25,
-    gap: 10,
-  },
-  cajaDatoModal: {
-    flex: 1,
-    backgroundColor: "#121212",
-    padding: 15,
-    borderRadius: 12,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
-  },
-  labelDatoModal: {
-    color: COLORES.grisOscuro,
-    fontSize: 11,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 5,
-  },
-  valorDatoModal: {
-    color: COLORES.azulHevy,
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  botonFinalizarEntreno: {
-    backgroundColor: COLORES.azulHevy,
-    paddingVertical: 15,
-    borderRadius: 20,
-    alignItems: "center",
-  },
-  textoBotonFinalizar: {
-    color: COLORES.textoBlanco,
-    fontSize: 13,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  modalPantallaCompleta: {
-    flex: 1,
-    backgroundColor: "#121212",
-  },
-  headerGuardar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 50,
-    paddingBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-  },
-  tituloGuardar: {
-    color: COLORES.textoBlanco,
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  botonGuardarTop: {
-    backgroundColor: COLORES.azulHevy,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  textoBotonGuardarTop: {
-    color: COLORES.textoBlanco,
-    fontWeight: "bold",
-    fontSize: 14,
-  },
-  nombreRutinaGuardar: {
-    color: COLORES.textoBlanco,
-    fontSize: 22,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 25,
-  },
-  filaStatsGuardar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-  cajaStatGuardar: {
-    flex: 1,
-  },
-  labelStatGuardar: {
-    color: COLORES.grisOscuro,
-    fontSize: 11,
-    marginBottom: 8,
-  },
-  valorStatGuardar: {
-    color: COLORES.textoBlanco,
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  valorStatAzul: {
-    color: COLORES.azulHevy,
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  separador: {
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.05)",
-    marginVertical: 20,
-  },
-  cajaRecordsGuardar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255, 215, 0, 0.1)",
-    padding: 12,
-    borderRadius: 8,
-    marginTop: 15,
-    borderWidth: 1,
-    borderColor: "rgba(255, 215, 0, 0.3)",
-  },
-  iconoRecordG: {
-    fontSize: 18,
-    marginRight: 10,
-  },
-  textoRecordG: {
-    color: "#FFD700",
-    fontWeight: "bold",
-    fontSize: 13,
-  },
-  inputNotasEntrenamiento: {
-    color: COLORES.textoBlanco,
-    fontSize: 14,
-    minHeight: 60,
-    textAlignVertical: "top",
-  },
-  botonCompartirTexto: {
-    alignItems: "center",
-    paddingVertical: 15,
     marginBottom: 20,
   },
-  textoCompartirTexto: {
-    color: COLORES.azulHevy,
-    fontSize: 14,
-    fontWeight: "bold",
-  },
-  botonDescartar: {
+  opcionFilaSheet: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 15,
-  },
-  textoDescartar: {
-    color: COLORES.rojoPeligro,
-    fontSize: 14,
-    fontWeight: "bold",
-  },
-  botonElegirFondo: {
-    padding: 20,
-    alignItems: "center",
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    borderBottomColor: UI.borderSubtle,
+    gap: 12,
   },
-  textoElegirFondo: {
-    color: COLORES.grisClaro,
+  textoOpcionSheet: {
     fontSize: 14,
-    fontWeight: "bold",
+    fontWeight: "600",
+    color: UI.textPrimary,
   },
-  textoCentradoAdidas: {
-    textAlign: "center",
-    fontSize: 28,
-    textShadowColor: "rgba(0, 0, 0, 0.75)",
-    textShadowOffset: { width: -1, height: 1 },
-    textShadowRadius: 10,
+  btnCancelarSheet: {
+    marginTop: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: UI.bgInput,
+    alignItems: "center",
   },
-  filaControlesFoto: {
+  textoBtnCancelarSheet: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: UI.textSecondary,
+  },
+  cabeceraModalStandard: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 15,
+    paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    borderBottomColor: UI.borderSubtle,
+    marginBottom: 10,
   },
-  botonControlPeque: {
-    padding: 12,
-    backgroundColor: "rgba(255,255,255,0.05)",
-    borderRadius: 12,
+  tituloModalStandard: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: UI.textPrimary,
   },
-  textoControlPeque: {
-    color: COLORES.grisClaro,
-    fontSize: 13,
-    fontWeight: "bold",
+  linkAccionAzul: {
+    color: UI.accentPrimary,
+    fontSize: 14,
+    fontWeight: "700",
   },
-  controlTamaño: {
+  linkCancelar: {
+    color: UI.accentDanger,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  itemDragFila: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.05)",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
+    gap: 12,
+  },
+  btnBorrarMini: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "rgba(239, 68, 68, 0.15)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  textoDragNombre: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    color: UI.textPrimary,
+  },
+  pantallaModalCompleta: {
+    flex: 1,
+    backgroundColor: UI.bgApp,
+  },
+  navBarCatalogo: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
+  },
+  tituloNavCatalogo: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: UI.textPrimary,
+  },
+  cajaInputBusqueda: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: UI.bgCard,
+    marginHorizontal: 16,
+    marginVertical: 12,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    gap: 8,
+  },
+  inputBusqueda: {
+    flex: 1,
+    fontSize: 14,
+    color: UI.textPrimary,
+  },
+  filaFiltrosHorizontal: {
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  chipFiltro: {
+    backgroundColor: UI.bgCard,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  chipFiltroActivo: {
+    backgroundColor: "rgba(59, 130, 246, 0.15)",
+    borderColor: UI.accentPrimary,
+  },
+  textoChipFiltro: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: UI.textSecondary,
+  },
+  textoChipFiltroActivo: {
+    color: UI.accentPrimary,
+  },
+  itemFilaCatalogo: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255,255,255,0.03)",
+  },
+  toqueEjercicioCatalogo: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 12,
+  },
+  miniaturaCatalogoContenedor: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  nombreItemCatalogo: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: UI.textPrimary,
+  },
+  subItemCatalogo: {
+    fontSize: 12,
+    color: UI.textMuted,
+    marginTop: 2,
+  },
+  btnTachoCustom: {
+    padding: 8,
+  },
+  textoVacio: {
+    textAlign: "center",
+    color: UI.textMuted,
+    fontSize: 13,
+    marginTop: 30,
+  },
+  filaSeleccionSimple: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: UI.borderSubtle,
+  },
+  textoOpcionSimple: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: UI.textPrimary,
+  },
+  sheetDetalle: {
+    backgroundColor: UI.bgCard,
+    width: "88%",
+    borderRadius: 20,
+    padding: 20,
+    alignSelf: "center",
+    marginVertical: "auto",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  tituloDetalleEjercicio: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: UI.textPrimary,
+    marginBottom: 12,
+  },
+  mediaDetalle: {
+    width: "100%",
+    height: 180,
     borderRadius: 12,
-    paddingHorizontal: 5,
+    backgroundColor: UI.bgInput,
+    marginBottom: 12,
   },
-  botonZoom: {
+  cuerpoDescripcion: {
+    fontSize: 13,
+    color: UI.textSecondary,
+    lineHeight: 20,
+  },
+  btnCerrarGenerico: {
+    backgroundColor: UI.bgInput,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+    marginTop: 8,
+  },
+  textoBtnCerrarGenerico: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: UI.textPrimary,
+  },
+  filaControladoresTiempo: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    marginVertical: 12,
+  },
+  columnaStepper: {
+    alignItems: "center",
+  },
+  labelStepper: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: UI.textMuted,
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  stepperBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: UI.bgInput,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  btnStep: {
     padding: 10,
-    paddingHorizontal: 15,
   },
-  textoZoom: {
-    color: COLORES.textoBlanco,
+  valorStep: {
     fontSize: 18,
-    fontWeight: "bold",
+    fontWeight: "700",
+    color: UI.textPrimary,
+    width: 40,
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
+  btnConfirmarTiempo: {
+    backgroundColor: UI.accentPrimary,
+    paddingVertical: 13,
+    borderRadius: 12,
+    alignItems: "center",
+    marginTop: 10,
+  },
+  textoConfirmarTiempo: {
+    color: "#FFF",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  tituloResumenRutina: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: UI.textPrimary,
+    marginBottom: 16,
+  },
+  tarjetaStatsResumen: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    backgroundColor: UI.bgCard,
+    paddingVertical: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    marginBottom: 16,
+  },
+  statResumenBloque: {
+    alignItems: "center",
+  },
+  labelStatResumen: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: UI.textMuted,
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  valorStatResumen: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: UI.textPrimary,
+    fontVariant: ["tabular-nums"],
+  },
+  bannerRecords: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(245, 158, 11, 0.1)",
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(245, 158, 11, 0.2)",
+    gap: 10,
+    marginBottom: 16,
+  },
+  textoBannerRecords: {
+    flex: 1,
+    color: UI.accentGold,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  seccionLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: UI.textMuted,
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  areaTextoNotas: {
+    backgroundColor: UI.bgCard,
+    color: UI.textPrimary,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+    minHeight: 80,
+    textAlignVertical: "top",
+    fontSize: 13,
+    marginBottom: 24,
+  },
+  btnDescartarSesion: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+  },
+  textoDescartarSesion: {
+    color: UI.accentDanger,
+    fontSize: 13,
+    fontWeight: "600",
   },
 });

@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Alert,
   ScrollView,
@@ -9,10 +11,23 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { COLORES } from "../colores";
+
+const UI = {
+  bgApp: "#09090B",
+  bgCard: "#131317",
+  bgInput: "#1C1C22",
+  bgPill: "#1F1F27",
+  borderSubtle: "#23232C",
+  accentPrimary: "#3B82F6",
+  accentDanger: "#EF4444",
+  textPrimary: "#F4F4F5",
+  textSecondary: "#A1A1AA",
+  textMuted: "#52525B",
+};
 
 export default function PantallaCalendario() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [historial, setHistorial] = useState<any[]>([]);
 
   useEffect(() => {
@@ -33,7 +48,7 @@ export default function PantallaCalendario() {
 
   const eliminarHistorial = (idParaBorrar: string) => {
     Alert.alert(
-      "Eliminar Entrenamiento",
+      "Eliminar sesión",
       "¿Seguro que querés borrar este entrenamiento de tu historial?",
       [
         { text: "Cancelar", style: "cancel" },
@@ -52,7 +67,7 @@ export default function PantallaCalendario() {
                 JSON.stringify(historialParaGuardar),
               );
             } catch (error) {
-              console.error("Error al borrar del historial:", error);
+              console.error(error);
             }
           },
         },
@@ -65,8 +80,6 @@ export default function PantallaCalendario() {
       weekday: "long",
       day: "numeric",
       month: "long",
-      hour: "2-digit",
-      minute: "2-digit",
     };
     return new Date(fechaISO).toLocaleDateString("es-AR", opciones);
   };
@@ -79,20 +92,28 @@ export default function PantallaCalendario() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}>
       <Stack.Screen options={{ headerShown: false }} />
+
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.botonAtrasCabecera}
+          style={styles.btnNavCircular}
         >
-          <Text style={styles.iconoAtras}>˅</Text>
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={26}
+            color={UI.textPrimary}
+          />
         </TouchableOpacity>
         <Text style={styles.tituloPrincipal}>Historial</Text>
-        <View style={{ width: 30 }} />
+        <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        showsVerticalScrollIndicator={false}
+      >
         {historial.length === 0 ? (
           <Text style={styles.textoVacio}>
             Todavía no completaste ningún entrenamiento.
@@ -101,44 +122,55 @@ export default function PantallaCalendario() {
           historial.map((sesion) => (
             <View key={sesion.id} style={styles.tarjetaHistorial}>
               <View style={styles.cabeceraTarjeta}>
-                <View style={{ flex: 1 }}>
+                <View style={styles.infoCabecera}>
                   <Text style={styles.fechaTexto}>
                     {formatearFecha(sesion.fecha)}
                   </Text>
-                  <Text style={styles.nombreRutina}>{sesion.rutinaNombre}</Text>
+                  <Text style={styles.nombreRutina} numberOfLines={1}>
+                    {sesion.rutinaNombre}
+                  </Text>
                 </View>
-
                 <TouchableOpacity
                   style={styles.botonEliminar}
                   onPress={() => eliminarHistorial(sesion.id)}
                 >
-                  <Text style={styles.textoEliminar}>ELIMINAR</Text>
+                  <MaterialCommunityIcons
+                    name="trash-can-outline"
+                    size={20}
+                    color={UI.textMuted}
+                  />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.filaStats}>
                 <View style={styles.cajaStat}>
-                  <Text style={styles.labelStat}>Tiempo</Text>
+                  <Text style={styles.labelStat}>TIEMPO</Text>
                   <Text style={styles.valorStat}>
                     {formatearTiempo(sesion.tiempo)}
                   </Text>
                 </View>
+                <View style={styles.separadorMetrica} />
                 <View style={styles.cajaStat}>
-                  <Text style={styles.labelStat}>Volumen</Text>
+                  <Text style={styles.labelStat}>VOLUMEN</Text>
                   <Text style={styles.valorStat}>{sesion.volumen} kg</Text>
                 </View>
+                <View style={styles.separadorMetrica} />
                 <View style={styles.cajaStat}>
-                  <Text style={styles.labelStat}>Ejercicios</Text>
+                  <Text style={styles.labelStat}>EJERCICIOS</Text>
                   <Text style={styles.valorStat}>
                     {sesion.ejercicios.length}
                   </Text>
                 </View>
               </View>
 
-              {/* --- ACÁ ESTÁ LO NUEVO: LAS NOTAS --- */}
               {sesion.notas ? (
                 <View style={styles.cajaNotasHistorial}>
-                  <Text style={styles.labelStat}>Notas del entreno:</Text>
+                  <MaterialCommunityIcons
+                    name="text-box-outline"
+                    size={14}
+                    color={UI.textMuted}
+                    style={{ marginRight: 6, marginTop: 2 }}
+                  />
                   <Text style={styles.textoNotasHistorial}>{sesion.notas}</Text>
                 </View>
               ) : null}
@@ -151,110 +183,108 @@ export default function PantallaCalendario() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORES.fondoApp, paddingTop: 40 },
+  container: { flex: 1, backgroundColor: UI.bgApp },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
   },
-  botonAtrasCabecera: { padding: 10, marginLeft: -10 },
-  iconoAtras: {
-    color: COLORES.textoBlanco,
-    fontSize: 24,
-    fontWeight: "bold",
-    transform: [{ rotate: "90deg" }],
+  btnNavCircular: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: UI.bgCard,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
   tituloPrincipal: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: COLORES.textoBlanco,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
+    fontSize: 16,
+    fontWeight: "700",
+    color: UI.textPrimary,
   },
-  scrollContainer: { padding: 20, paddingBottom: 100 },
+  scrollContainer: { padding: 16, paddingBottom: 100 },
   textoVacio: {
-    color: COLORES.grisClaro,
+    color: UI.textMuted,
     textAlign: "center",
     marginTop: 50,
     fontSize: 14,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    fontWeight: "500",
   },
-
   tarjetaHistorial: {
-    backgroundColor: "#1c1c1e",
-    padding: 20,
+    backgroundColor: UI.bgCard,
+    padding: 16,
     borderRadius: 16,
-    marginBottom: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
   },
-
   cabeceraTarjeta: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    marginBottom: 16,
   },
-  botonEliminar: {
-    paddingLeft: 15,
-    paddingBottom: 10,
-  },
-  textoEliminar: {
-    color: COLORES.rojoPeligro,
-    fontWeight: "bold",
-    fontSize: 11,
-    letterSpacing: 1,
-  },
-
+  infoCabecera: { flex: 1, paddingRight: 10 },
   fechaTexto: {
-    color: COLORES.azulHevy,
+    color: UI.textSecondary,
     fontSize: 12,
-    textTransform: "uppercase",
-    marginBottom: 5,
-    fontWeight: "900",
-    letterSpacing: 1,
+    fontWeight: "600",
+    textTransform: "capitalize",
+    marginBottom: 4,
   },
   nombreRutina: {
-    color: COLORES.textoBlanco,
+    color: UI.textPrimary,
     fontSize: 18,
-    fontWeight: "900",
-    marginBottom: 20,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    fontWeight: "700",
   },
-
+  botonEliminar: {
+    padding: 4,
+    backgroundColor: UI.bgInput,
+    borderRadius: 8,
+  },
   filaStats: {
     flexDirection: "row",
     justifyContent: "space-between",
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.05)",
-    paddingTop: 20,
+    alignItems: "center",
+    backgroundColor: UI.bgInput,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
-  cajaStat: { alignItems: "center" },
+  cajaStat: { flex: 1, alignItems: "center" },
   labelStat: {
-    color: COLORES.grisOscuro,
+    color: UI.textMuted,
     fontSize: 10,
-    fontWeight: "900",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 5,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    marginBottom: 4,
   },
-  valorStat: { color: COLORES.textoBlanco, fontSize: 18, fontWeight: "bold" },
-
-  // --- NUEVOS ESTILOS PARA LAS NOTAS ---
+  valorStat: {
+    color: UI.textPrimary,
+    fontSize: 15,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  separadorMetrica: {
+    width: 1,
+    height: 24,
+    backgroundColor: UI.borderSubtle,
+  },
   cajaNotasHistorial: {
-    marginTop: 15,
-    paddingTop: 15,
+    flexDirection: "row",
+    marginTop: 12,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.05)",
+    borderTopColor: UI.borderSubtle,
   },
   textoNotasHistorial: {
-    color: COLORES.grisClaro,
+    flex: 1,
+    color: UI.textSecondary,
     fontSize: 13,
-    fontStyle: "italic", // Letra inclinada
     lineHeight: 20,
   },
 });
