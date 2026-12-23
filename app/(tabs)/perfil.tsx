@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Modal,
   ScrollView,
@@ -13,18 +12,9 @@ import {
   View,
 } from "react-native";
 import { LineChart } from "react-native-gifted-charts";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const UI = {
-  bgApp: "#09090B",
-  bgCard: "#131317",
-  bgInput: "#1C1C22",
-  bgPill: "#1F1F27",
-  borderSubtle: "#23232C",
-  accentPrimary: "#3B82F6",
-  textPrimary: "#F4F4F5",
-  textSecondary: "#A1A1AA",
-  textMuted: "#52525B",
-};
+import { UI } from "../../constants/ui";
 
 export default function PantallaPerfil() {
   const router = useRouter();
@@ -257,44 +247,55 @@ export default function PantallaPerfil() {
           style={styles.botonInfo}
           onPress={() => router.push("/estadisticas")}
         >
-          <MaterialCommunityIcons
-            name="chart-bar"
-            size={24}
-            color={UI.textPrimary}
-          />
+          <View style={styles.iconoBadge}>
+            <MaterialCommunityIcons
+              name="chart-bar"
+              size={22}
+              color={UI.accentPrimary}
+            />
+          </View>
           <Text style={styles.textoBotonInfo}>Estadísticas</Text>
         </TouchableOpacity>
+
         <TouchableOpacity
           style={styles.botonInfo}
           onPress={() => router.push("/catalogo")}
         >
-          <MaterialCommunityIcons
-            name="dumbbell"
-            size={24}
-            color={UI.textPrimary}
-          />
+          <View style={styles.iconoBadge}>
+            <MaterialCommunityIcons
+              name="dumbbell"
+              size={22}
+              color={UI.accentPrimary}
+            />
+          </View>
           <Text style={styles.textoBotonInfo}>Biblioteca</Text>
         </TouchableOpacity>
+
         <TouchableOpacity
           style={styles.botonInfo}
           onPress={() => router.push("/medidas")}
         >
-          <MaterialCommunityIcons
-            name="tape-measure"
-            size={24}
-            color={UI.textPrimary}
-          />
+          <View style={styles.iconoBadge}>
+            <MaterialCommunityIcons
+              name="tape-measure"
+              size={22}
+              color={UI.accentPrimary}
+            />
+          </View>
           <Text style={styles.textoBotonInfo}>Medidas</Text>
         </TouchableOpacity>
+
         <TouchableOpacity
           style={styles.botonInfo}
           onPress={() => router.push("/calendario")}
         >
-          <MaterialCommunityIcons
-            name="calendar-check"
-            size={24}
-            color={UI.textPrimary}
-          />
+          <View style={styles.iconoBadge}>
+            <MaterialCommunityIcons
+              name="calendar-check"
+              size={22}
+              color={UI.accentPrimary}
+            />
+          </View>
           <Text style={styles.textoBotonInfo}>Historial</Text>
         </TouchableOpacity>
       </View>
@@ -385,17 +386,17 @@ const styles = StyleSheet.create({
     borderBottomColor: UI.borderSubtle,
   },
   avatarContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: UI.bgInput,
-    borderWidth: 1,
-    borderColor: UI.borderSubtle,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: UI.accentSoft,
+    borderWidth: 1.5,
+    borderColor: UI.accentPrimary,
     justifyContent: "center",
     alignItems: "center",
     marginRight: 16,
   },
-  avatarTexto: { color: UI.textPrimary, fontSize: 24, fontWeight: "800" },
+  avatarTexto: { color: UI.accentPrimary, fontSize: 24, fontWeight: "800" },
   infoUsuario: { flex: 1 },
   nombreUsuario: {
     color: UI.textPrimary,
@@ -451,14 +452,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   pillFiltroActivo: {
-    backgroundColor: UI.bgCard,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: UI.accentPrimary,
   },
   textoPillFiltro: { color: UI.textSecondary, fontSize: 12, fontWeight: "600" },
-  textoPillFiltroActivo: { color: UI.textPrimary },
+  textoPillFiltroActivo: { color: "#FFFFFF", fontWeight: "700" },
   graficoWrapper: { alignItems: "center", marginLeft: -10 },
   filaResumenStats: {
     flexDirection: "row",
@@ -501,8 +498,8 @@ const styles = StyleSheet.create({
   botonInfo: {
     flexBasis: "48%",
     backgroundColor: UI.bgCard,
-    paddingVertical: 20,
-    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 14,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: UI.borderSubtle,
@@ -510,7 +507,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  textoBotonInfo: { color: UI.textPrimary, fontSize: 13, fontWeight: "600" },
+  iconoBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: UI.accentSoft,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  textoBotonInfo: { color: UI.textPrimary, fontSize: 14, fontWeight: "700" },
   backdropModal: {
     flex: 1,
     justifyContent: "center",

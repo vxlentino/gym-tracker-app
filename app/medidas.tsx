@@ -1,8 +1,7 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Modal,
@@ -13,18 +12,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const UI = {
-  bgApp: "#09090B",
-  bgCard: "#131317",
-  bgInput: "#1C1C22",
-  borderSubtle: "#23232C",
-  accentPrimary: "#3B82F6",
-  accentDanger: "#EF4444",
-  textPrimary: "#F4F4F5",
-  textSecondary: "#A1A1AA",
-  textMuted: "#52525B",
-};
+import { UI } from "../constants/ui";
 
 export default function PantallaMedidas() {
   const router = useRouter();

@@ -2,8 +2,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -16,20 +15,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EJERCICIOS_DB, EQUIPAMIENTO, GRUPOS_MUSCULARES } from "../ejercicios";
 
-const UI = {
-  bgApp: "#09090B",
-  bgCard: "#131317",
-  bgInput: "#1C1C22",
-  bgPill: "#1F1F27",
-  borderSubtle: "#23232C",
-  accentPrimary: "#3B82F6",
-  accentDanger: "#EF4444",
-  textPrimary: "#F4F4F5",
-  textSecondary: "#A1A1AA",
-  textMuted: "#52525B",
-};
+import { UI } from "../constants/ui";
 
 export default function PantallaCatalogo() {
   const router = useRouter();
@@ -58,6 +47,7 @@ export default function PantallaCatalogo() {
   const [nuevosMusculosSecundarios, setNuevosMusculosSecundarios] = useState<
     string[]
   >([]);
+  const [tempSecundarios, setTempSecundarios] = useState<string[]>([]);
 
   const [tipoSelectorAbierto, setTipoSelectorAbierto] = useState<
     | "equipamiento"
@@ -83,13 +73,11 @@ export default function PantallaCatalogo() {
   };
 
   const toggleMusculoSecundario = (musculo: string) => {
-    if (nuevosMusculosSecundarios.includes(musculo)) {
-      setNuevosMusculosSecundarios(
-        nuevosMusculosSecundarios.filter((m) => m !== musculo),
-      );
-    } else {
-      setNuevosMusculosSecundarios([...nuevosMusculosSecundarios, musculo]);
-    }
+    setTempSecundarios((prev) =>
+      prev.includes(musculo)
+        ? prev.filter((m) => m !== musculo)
+        : [...prev, musculo],
+    );
   };
 
   const seleccionarMedia = async () => {
@@ -505,7 +493,11 @@ export default function PantallaCatalogo() {
 
               <TouchableOpacity
                 style={[styles.filaFormulario, { borderBottomWidth: 0 }]}
-                onPress={() => setTipoSelectorAbierto("secundario")}
+                onPress={() => {
+                  setTempSecundarios(nuevosMusculosSecundarios);
+                  setBusquedaSubModal("");
+                  setTipoSelectorAbierto("secundario");
+                }}
               >
                 <Text style={styles.labelFormulario}>Músculos secundarios</Text>
                 <View style={styles.valorFormularioArrow}>
@@ -551,8 +543,25 @@ export default function PantallaCatalogo() {
             <TouchableOpacity onPress={() => setTipoSelectorAbierto(null)}>
               <Text style={styles.linkCancelar}>Cerrar</Text>
             </TouchableOpacity>
-            <Text style={styles.tituloNavCatalogo}>Seleccionar</Text>
-            <View style={{ width: 44 }} />
+
+            <Text style={styles.tituloNavCatalogo}>
+              {tipoSelectorAbierto === "secundario"
+                ? "Músculos secundarios"
+                : "Seleccionar"}
+            </Text>
+
+            {tipoSelectorAbierto === "secundario" ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setNuevosMusculosSecundarios(tempSecundarios);
+                  setTipoSelectorAbierto(null);
+                }}
+              >
+                <Text style={styles.linkAccionAzul}>Guardar</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={{ width: 55 }} />
+            )}
           </View>
 
           <View style={styles.cajaInputBusqueda}>
@@ -587,7 +596,7 @@ export default function PantallaCatalogo() {
               if (tipoSelectorAbierto === "primario")
                 estaSeleccionado = item === nuevoMusculoEjercicio;
               if (tipoSelectorAbierto === "secundario")
-                estaSeleccionado = nuevosMusculosSecundarios.includes(item);
+                estaSeleccionado = tempSecundarios.includes(item);
               if (tipoSelectorAbierto === "filtroEquipoCat")
                 estaSeleccionado = item === filtroEquipamientoCat;
               if (tipoSelectorAbierto === "filtroMusculoCat")

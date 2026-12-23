@@ -1,8 +1,7 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useState } from "react";
 import {
   Alert,
   FlatList,
@@ -17,19 +16,12 @@ import {
   GestureHandlerRootView,
   Swipeable,
 } from "react-native-gesture-handler";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const UI = {
-  bgApp: "#09090B",
-  bgCard: "#131317",
-  bgInput: "#1C1C22",
-  bgPill: "#1F1F27",
-  borderSubtle: "#23232C",
-  accentPrimary: "#3B82F6",
-  accentDanger: "#EF4444",
-  textPrimary: "#F4F4F5",
-  textSecondary: "#A1A1AA",
-  textMuted: "#52525B",
-};
+import { UI } from "../../constants/ui";
+
+import { useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 
 export default function HomeScreen() {
   const [carpetas, setCarpetas] = useState<any[]>([]);
@@ -75,9 +67,11 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  useEffect(() => {
-    cargarDatos();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      cargarDatos();
+    }, []),
+  );
 
   const cargarDatos = async () => {
     try {
@@ -381,32 +375,41 @@ export default function HomeScreen() {
                         renderBotonEliminarRutina(item.id, rutina)
                       }
                     >
-                      <View style={styles.itemRutinaContainer}>
+                      <View style={styles.tarjetaRutinaHevy}>
+                        <View style={styles.cabeceraTarjetaRutina}>
+                          <TouchableOpacity
+                            style={{ flex: 1 }}
+                            onPress={() => router.push(`/${rutina}`)}
+                          >
+                            <Text style={styles.textoRutina} numberOfLines={1}>
+                              {rutina}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.botonOpcionesRutina}
+                            onPress={() =>
+                              setOpcionesRutinaSeleccionada({
+                                idCarpeta: item.id,
+                                nombreRutina: rutina,
+                              })
+                            }
+                          >
+                            <MaterialCommunityIcons
+                              name="dots-horizontal"
+                              size={20}
+                              color={UI.textSecondary}
+                            />
+                          </TouchableOpacity>
+                        </View>
+
                         <TouchableOpacity
-                          style={styles.itemRutinaToque}
+                          activeOpacity={0.85}
+                          style={styles.btnEmpezarRutinaCard}
                           onPress={() => router.push(`/${rutina}`)}
                         >
-                          <MaterialCommunityIcons
-                            name="file-document-outline"
-                            size={18}
-                            color={UI.textSecondary}
-                          />
-                          <Text style={styles.textoRutina}>{rutina}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.botonOpcionesRutina}
-                          onPress={() =>
-                            setOpcionesRutinaSeleccionada({
-                              idCarpeta: item.id,
-                              nombreRutina: rutina,
-                            })
-                          }
-                        >
-                          <MaterialCommunityIcons
-                            name="dots-vertical"
-                            size={20}
-                            color={UI.textMuted}
-                          />
+                          <Text style={styles.textoBtnEmpezarCard}>
+                            Empezar Rutina
+                          </Text>
                         </TouchableOpacity>
                       </View>
                     </Swipeable>
@@ -808,56 +811,64 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   bloqueCarpeta: {
-    marginBottom: 20,
+    marginBottom: 22,
   },
   cabeceraCarpetaContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: UI.bgCard,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: UI.borderSubtle,
+    marginBottom: 8,
   },
   cabeceraCarpetaToque: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
-    gap: 12,
+    paddingVertical: 6,
+    gap: 8,
   },
   textoCarpeta: {
     flex: 1,
-    color: UI.textPrimary,
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  botonOpcionesCarpeta: {
-    padding: 16,
-  },
-  contenedorRutinas: {
-    marginTop: 8,
-    paddingLeft: 22,
-  },
-  itemRutinaContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  itemRutinaToque: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    gap: 10,
-  },
-  textoRutina: {
     color: UI.textSecondary,
     fontSize: 15,
-    fontWeight: "500",
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  botonOpcionesCarpeta: {
+    padding: 6,
+  },
+  contenedorRutinas: {
+    gap: 12,
+  },
+  tarjetaRutinaHevy: {
+    backgroundColor: UI.bgCard,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  cabeceraTarjetaRutina: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  textoRutina: {
+    color: UI.textPrimary,
+    fontSize: 17,
+    fontWeight: "700",
   },
   botonOpcionesRutina: {
-    padding: 12,
+    padding: 4,
+  },
+  btnEmpezarRutinaCard: {
+    backgroundColor: UI.accentPrimary,
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  textoBtnEmpezarCard: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
   },
   botonNuevaRutina: {
     flexDirection: "row",

@@ -1,3 +1,11 @@
+import {
+  cancelarNotificacionDescanso,
+  iniciarNotificacionDescanso,
+  pedirPermisosNotificacion,
+} from "../utils/notificacionDescanso";
+
+import ModalCompartirEntreno from "../components/ModalCompartirEntreno";
+
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
@@ -7,7 +15,6 @@ import DraggableFlatList, {
   ScaleDecorator,
 } from "react-native-draggable-flatlist";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import ViewShot from "react-native-view-shot";
 
 import {
   Alert,
@@ -16,7 +23,7 @@ import {
   Dimensions,
   FlatList,
   Image,
-  ImageBackground,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -28,33 +35,17 @@ import {
   TouchableOpacity,
   Vibration,
   View,
-  Keyboard, // <-- IMPORTANTE: Agregamos el módulo del teclado
 } from "react-native";
 import {
   GestureHandlerRootView,
   Swipeable,
 } from "react-native-gesture-handler";
-import { COLORES } from "../colores";
 import { EJERCICIOS_DB, EQUIPAMIENTO, GRUPOS_MUSCULARES } from "../ejercicios";
 
 // ==========================================
 // PALETA DE DISEÑO PROFESIONAL (OBSIDIAN THEME)
 // ==========================================
-const UI = {
-  bgApp: "#09090B",
-  bgCard: "#131317",
-  bgInput: "#1C1C22",
-  bgPill: "#1F1F27",
-  borderSubtle: "#23232C",
-  borderFocus: "#3B82F6",
-  accentPrimary: "#3B82F6",
-  accentSuccess: "#10B981",
-  accentDanger: "#EF4444",
-  accentGold: "#F59E0B",
-  textPrimary: "#F4F4F5",
-  textSecondary: "#A1A1AA",
-  textMuted: "#52525B",
-};
+import { UI } from "../constants/ui";
 
 export default function PantallaRutina() {
   const viewShotRef = useRef<any>(null);
@@ -102,6 +93,9 @@ export default function PantallaRutina() {
   const [fondoFacha, setFondoFacha] = useState<string | null>(null);
   const [rutinaActiva, setRutinaActiva] = useState(false);
   const [tiempoGlobal, setTiempoGlobal] = useState(0);
+
+  const [inputEnfocado, setInputEnfocado] = useState<string | null>(null);
+  const [serieConAlerta, setSerieConAlerta] = useState<string | null>(null);
 
   // Dimensiones para compartir póster
   const anchoPantalla = Dimensions.get("window").width;
@@ -180,14 +174,16 @@ export default function PantallaRutina() {
 
   // Temporizador global paralelo (Header)
   const [modalTimerGlobalVisible, setModalTimerGlobalVisible] = useState(false);
-  const [tempGlobalMinutos, setTempGlobalMinutos] = useState(5);
+  const [tempGlobalMinutos, setTempGlobalMinutos] = useState(1);
   const [tempGlobalSegundos, setTempGlobalSegundos] = useState(0);
   const [segundosGlobales, setSegundosGlobales] = useState(0);
   const [timerGlobalActivo, setTimerGlobalActivo] = useState(false);
 
   const [nombreUsuario, setNombreUsuario] = useState("Atleta");
   const appState = useRef(AppState.currentState);
-  const tiempoFondo = useRef(Date.now());
+  const inicioRutinaRef = useRef<number | null>(null);
+  const finDescansoRef = useRef<number | null>(null);
+  const finTimerGlobalRef = useRef<number | null>(null);
 
   useEffect(() => {
     const cargarNombre = async () => {
@@ -200,6 +196,7 @@ export default function PantallaRutina() {
     cargarHistorial();
     cargarEstadoGlobal();
     cargarNombre();
+    pedirPermisosNotificacion();
   }, []);
 
   const cargarEstadoGlobal = async () => {
@@ -207,13 +204,18 @@ export default function PantallaRutina() {
     if (act) {
       const pAct = JSON.parse(act);
       if (pAct.nombre === rutina) {
+        inicioRutinaRef.current = pAct.timestamp; // <-- NUEVO
         setRutinaActiva(true);
-        setTiempoGlobal(Math.floor((Date.now() - pAct.timestamp) / 1000));
+        setTiempoGlobal(
+          Math.max(0, Math.floor((Date.now() - pAct.timestamp) / 1000)),
+        );
+
         const desc = await AsyncStorage.getItem("@descanso_activo");
         if (desc) {
           const pDesc = JSON.parse(desc);
-          const rem = Math.floor((pDesc.endTime - Date.now()) / 1000);
+          const rem = Math.ceil((pDesc.endTime - Date.now()) / 1000);
           if (rem > 0) {
+            finDescansoRef.current = pDesc.endTime; // <-- NUEVO
             setActivo(true);
             setSegundos(rem);
           } else {
@@ -224,131 +226,109 @@ export default function PantallaRutina() {
     }
   };
 
-  // Sincronización precisa en segundo plano
+  // Calcula todos los tiempos comparando contra el reloj real del celular
+  const sincronizarTiempos = () => {
+    const ahora = Date.now();
+
+    // 1. Duración total del entrenamiento
+    if (inicioRutinaRef.current) {
+      setTiempoGlobal(
+        Math.max(0, Math.floor((ahora - inicioRutinaRef.current) / 1000)),
+      );
+    }
+
+    // 2. Descanso entre series
+    if (finDescansoRef.current) {
+      const restantes = Math.ceil((finDescansoRef.current - ahora) / 1000);
+      if (restantes <= 0) {
+        cancelarNotificacionDescanso();
+        finDescansoRef.current = null;
+        setActivo(false);
+        setSegundos(0);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        AsyncStorage.removeItem("@descanso_activo");
+      } else {
+        setSegundos(restantes);
+      }
+    }
+
+    // 3. Temporizador global (reloj del header)
+    if (finTimerGlobalRef.current) {
+      const restantesG = Math.ceil((finTimerGlobalRef.current - ahora) / 1000);
+      if (restantesG <= 0) {
+        finTimerGlobalRef.current = null;
+        setTimerGlobalActivo(false);
+        setSegundosGlobales(0);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert(
+          "⏱️ Tiempo cumplido",
+          "El temporizador adicional ha finalizado.",
+        );
+        AsyncStorage.removeItem("@timer_global_activo");
+      } else {
+        setSegundosGlobales(restantesG);
+      }
+    }
+  };
+
+  // Un solo intervalo liviano que refresca la pantalla cada 500ms
+  useEffect(() => {
+    if (!rutinaActiva && !activo && !timerGlobalActivo) return;
+
+    sincronizarTiempos();
+    const interval = setInterval(sincronizarTiempos, 500);
+    return () => clearInterval(interval);
+  }, [rutinaActiva, activo, timerGlobalActivo]);
+
+  // Al volver del segundo plano, sincroniza al instante
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextAppState) => {
       if (
         appState.current.match(/inactive|background/) &&
         nextAppState === "active"
       ) {
-        const delta = Math.floor((Date.now() - tiempoFondo.current) / 1000);
-        setTiempoGlobal((prev) => (rutinaActiva ? prev + delta : prev));
-
-        setSegundos((prev) => {
-          if (prev > 0 && activo) {
-            const next = prev - delta;
-            if (next <= 0) {
-              setActivo(false);
-              return 0;
-            }
-            return next;
-          }
-          return prev;
-        });
-
-        setSegundosGlobales((prev) => {
-          if (prev > 0 && timerGlobalActivo) {
-            const nextG = prev - delta;
-            if (nextG <= 0) {
-              setTimerGlobalActivo(false);
-              return 0;
-            }
-            return nextG;
-          }
-          return prev;
-        });
-      }
-      if (nextAppState === "background" || nextAppState === "inactive") {
-        tiempoFondo.current = Date.now();
+        sincronizarTiempos();
       }
       appState.current = nextAppState;
     });
     return () => subscription.remove();
-  }, [rutinaActiva, activo, timerGlobalActivo]);
-
-  // Tick del entrenamiento activo
-  useEffect(() => {
-    let interval: any = null;
-    if (rutinaActiva)
-      interval = setInterval(() => setTiempoGlobal((t) => t + 1), 1000);
-    return () => clearInterval(interval);
-  }, [rutinaActiva]);
-
-  // Tick del descanso por serie
-  useEffect(() => {
-    let interval: any = null;
-    if (activo && segundos > 0) {
-      interval = setInterval(() => {
-        setSegundos((s) => {
-          if (s <= 1) {
-            setActivo(false);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            return 0;
-          }
-          return s - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [activo, segundos]);
-
-  // Tick del temporizador global
-  useEffect(() => {
-    let intervalG: any = null;
-    if (timerGlobalActivo && segundosGlobales > 0) {
-      intervalG = setInterval(() => {
-        setSegundosGlobales((s) => {
-          if (s <= 1) {
-            setTimerGlobalActivo(false);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Alert.alert(
-              "⏱️ Tiempo cumplido",
-              "El temporizador adicional ha finalizado.",
-            );
-            AsyncStorage.removeItem("@timer_global_activo");
-            return 0;
-          }
-          return s - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(intervalG);
-  }, [timerGlobalActivo, segundosGlobales]);
+  }, []);
 
   const iniciarDescanso = (tiempoEnSegundos: number, nombreEj: string = "") => {
+    const endTime = Date.now() + tiempoEnSegundos * 1000;
+    finDescansoRef.current = endTime;
     setSegundos(tiempoEnSegundos);
     setActivo(true);
+    iniciarNotificacionDescanso(endTime, nombreEj); // <-- NUEVO
     AsyncStorage.setItem(
       "@descanso_activo",
-      JSON.stringify({
-        endTime: Date.now() + tiempoEnSegundos * 1000,
-        ejercicio: nombreEj,
-      }),
+      JSON.stringify({ endTime, ejercicio: nombreEj }),
     );
   };
 
   const togglePausaDescanso = () => {
     if (activo) {
+      finDescansoRef.current = null;
       setActivo(false);
       AsyncStorage.removeItem("@descanso_activo");
+      cancelarNotificacionDescanso();
     } else {
+      const endTime = Date.now() + segundos * 1000;
+      finDescansoRef.current = endTime;
       setActivo(true);
-      AsyncStorage.setItem(
-        "@descanso_activo",
-        JSON.stringify({ endTime: Date.now() + segundos * 1000 }),
-      );
+      AsyncStorage.setItem("@descanso_activo", JSON.stringify({ endTime }));
+      iniciarNotificacionDescanso(endTime);
     }
   };
 
   const iniciarTimerGlobal = () => {
     const total = tempGlobalMinutos * 60 + tempGlobalSegundos;
     if (total > 0) {
+      const endTime = Date.now() + total * 1000;
+      finTimerGlobalRef.current = endTime;
       setSegundosGlobales(total);
       setTimerGlobalActivo(true);
-      AsyncStorage.setItem(
-        "@timer_global_activo",
-        JSON.stringify({ endTime: Date.now() + total * 1000 }),
-      );
+      AsyncStorage.setItem("@timer_global_activo", JSON.stringify({ endTime }));
       setModalTimerGlobalVisible(false);
     }
   };
@@ -554,6 +534,8 @@ export default function PantallaRutina() {
   const toggleSerie = (idEjercicio: string, idSerie: string) => {
     let descansoParaActivar = 0;
     let nombreEj = "";
+    let faltoDato = false;
+
     const datos = ejerciciosSeleccionados.map((ej) => {
       if (ej.id === idEjercicio) {
         nombreEj = ej.nombre;
@@ -562,8 +544,17 @@ export default function PantallaRutina() {
           series: ej.series.map((serie: any) => {
             if (serie.id === idSerie) {
               const nuevoEstado = !serie.completada;
-              if (nuevoEstado === true)
-                descansoParaActivar = ej.descanso ?? 120;
+
+              // Si intenta marcar como completada sin reps cargadas, avisa en amarillo
+              if (nuevoEstado && (!serie.reps || parseInt(serie.reps) <= 0)) {
+                faltoDato = true;
+                Haptics.notificationAsync(
+                  Haptics.NotificationFeedbackType.Warning,
+                );
+                return serie;
+              }
+
+              if (nuevoEstado) descansoParaActivar = ej.descanso ?? 120;
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               return { ...serie, completada: nuevoEstado };
             }
@@ -573,6 +564,13 @@ export default function PantallaRutina() {
       }
       return ej;
     });
+
+    if (faltoDato) {
+      setSerieConAlerta(idSerie);
+      return;
+    }
+
+    setSerieConAlerta(null);
     setEjerciciosSeleccionados(datos);
     guardarRutina(datos);
     if (descansoParaActivar > 0) iniciarDescanso(descansoParaActivar, nombreEj);
@@ -675,6 +673,18 @@ export default function PantallaRutina() {
     return count;
   };
 
+  const calcularProgreso = () => {
+    let total = 0;
+    let completadas = 0;
+    ejerciciosSeleccionados.forEach((ej) => {
+      ej.series.forEach((s: any) => {
+        total++;
+        if (s.completada) completadas++;
+      });
+    });
+    return total === 0 ? 0 : (completadas / total) * 100;
+  };
+
   const terminarEntrenamiento = () => {
     let records = 0;
     ejerciciosSeleccionados.forEach((ej) => {
@@ -709,6 +719,10 @@ export default function PantallaRutina() {
               series: ej.series.map((s: any) => ({ ...s, completada: false })),
             }));
             guardarRutina(reset);
+            inicioRutinaRef.current = null;
+            finDescansoRef.current = null;
+            finTimerGlobalRef.current = null;
+            cancelarNotificacionDescanso();
             setRutinaActiva(false);
             setTiempoGlobal(0);
             setActivo(false);
@@ -750,6 +764,10 @@ export default function PantallaRutina() {
       }));
       guardarRutina(reset);
 
+      inicioRutinaRef.current = null;
+      finDescansoRef.current = null;
+      finTimerGlobalRef.current = null;
+      cancelarNotificacionDescanso();
       setRutinaActiva(false);
       setTiempoGlobal(0);
       setActivo(false);
@@ -824,6 +842,7 @@ export default function PantallaRutina() {
                   ]}
                   onPress={() => {
                     if (timerGlobalActivo) {
+                      finTimerGlobalRef.current = null; // <-- NUEVO
                       setTimerGlobalActivo(false);
                       setSegundosGlobales(0);
                       AsyncStorage.removeItem("@timer_global_activo");
@@ -859,6 +878,20 @@ export default function PantallaRutina() {
             )}
           </View>
 
+          {rutinaActiva && (
+            <View
+              style={{ height: 2.5, backgroundColor: "#1F1F24", width: "100%" }}
+            >
+              <View
+                style={{
+                  height: "100%",
+                  width: `${calcularProgreso()}%`,
+                  backgroundColor: UI.accentPrimary,
+                }}
+              />
+            </View>
+          )}
+
           {/* PANEL DE MÉTRICAS HUD */}
           {rutinaActiva && (
             <View style={styles.metricasHud}>
@@ -889,11 +922,13 @@ export default function PantallaRutina() {
               activeOpacity={0.85}
               style={styles.btnIniciarGrande}
               onPress={() => {
+                const ahora = Date.now();
+                inicioRutinaRef.current = ahora;
                 setRutinaActiva(true);
                 setTiempoGlobal(0);
                 AsyncStorage.setItem(
                   "@rutina_activa",
-                  JSON.stringify({ nombre: rutina, timestamp: Date.now() }),
+                  JSON.stringify({ nombre: rutina, timestamp: ahora }),
                 );
               }}
             >
@@ -1105,28 +1140,43 @@ export default function PantallaRutina() {
                             style={[
                               styles.inputLedger,
                               serie.completada && styles.inputLedgerCompletado,
+                              inputEnfocado === `${serie.id}_kg` &&
+                                styles.inputLedgerFoco,
                             ]}
                             placeholder="0"
                             placeholderTextColor={UI.textMuted}
                             keyboardType="numeric"
                             value={serie.kg}
-                            onChangeText={(t) =>
-                              actualizarSerie(item.id, serie.id, "kg", t)
-                            }
+                            onFocus={() => setInputEnfocado(`${serie.id}_kg`)}
+                            onBlur={() => setInputEnfocado(null)}
+                            onChangeText={(t) => {
+                              if (serieConAlerta === serie.id)
+                                setSerieConAlerta(null);
+                              actualizarSerie(item.id, serie.id, "kg", t);
+                            }}
                           />
 
                           <TextInput
                             style={[
                               styles.inputLedger,
                               serie.completada && styles.inputLedgerCompletado,
+                              inputEnfocado === `${serie.id}_reps` &&
+                                styles.inputLedgerFoco,
+                              serieConAlerta === serie.id && {
+                                borderColor: UI.accentWarning,
+                              },
                             ]}
                             placeholder="0"
                             placeholderTextColor={UI.textMuted}
                             keyboardType="numeric"
                             value={serie.reps}
-                            onChangeText={(t) =>
-                              actualizarSerie(item.id, serie.id, "reps", t)
-                            }
+                            onFocus={() => setInputEnfocado(`${serie.id}_reps`)}
+                            onBlur={() => setInputEnfocado(null)}
+                            onChangeText={(t) => {
+                              if (serieConAlerta === serie.id)
+                                setSerieConAlerta(null);
+                              actualizarSerie(item.id, serie.id, "reps", t);
+                            }}
                             editable={!serie.completada}
                           />
 
@@ -1138,10 +1188,20 @@ export default function PantallaRutina() {
                                   styles.btnCheckLedger,
                                   serie.completada &&
                                     styles.btnCheckLedgerActivo,
+                                  serieConAlerta === serie.id && {
+                                    backgroundColor: UI.accentWarning,
+                                    borderColor: UI.accentWarning,
+                                  },
                                 ]}
                                 onPress={() => toggleSerie(item.id, serie.id)}
                               >
-                                {serie.completada && recordLogrado ? (
+                                {serieConAlerta === serie.id ? (
+                                  <MaterialCommunityIcons
+                                    name="alert"
+                                    size={16}
+                                    color="#000"
+                                  />
+                                ) : serie.completada && recordLogrado ? (
                                   <MaterialCommunityIcons
                                     name="trophy"
                                     size={16}
@@ -1219,9 +1279,11 @@ export default function PantallaRutina() {
                     setSegundos((s) => {
                       const n = Math.max(0, s - 15);
                       if (activo) {
+                        const nuevoFin = Date.now() + n * 1000; // <-- NUEVO
+                        finDescansoRef.current = nuevoFin; // <-- NUEVO
                         AsyncStorage.setItem(
                           "@descanso_activo",
-                          JSON.stringify({ endTime: Date.now() + n * 1000 }),
+                          JSON.stringify({ endTime: nuevoFin }),
                         );
                       }
                       return n;
@@ -1249,9 +1311,13 @@ export default function PantallaRutina() {
                     setSegundos((s) => {
                       const n = s + 15;
                       if (activo) {
+                        const nuevoFin = Date.now() + n * 1000; // <-- NUEVO
+                        finDescansoRef.current = nuevoFin; // <-- NUEVO
+                        if (n > 0) iniciarNotificacionDescanso(nuevoFin);
+                        else cancelarNotificacionDescanso();
                         AsyncStorage.setItem(
                           "@descanso_activo",
-                          JSON.stringify({ endTime: Date.now() + n * 1000 }),
+                          JSON.stringify({ endTime: nuevoFin }),
                         );
                       }
                       return n;
@@ -1279,6 +1345,8 @@ export default function PantallaRutina() {
                   <TouchableOpacity
                     style={styles.btnOmitirDock}
                     onPress={() => {
+                      finDescansoRef.current = null; // <-- NUEVO
+                      cancelarNotificacionDescanso();
                       setSegundos(0);
                       setActivo(false);
                       Vibration.vibrate(50);
@@ -2027,6 +2095,37 @@ export default function PantallaRutina() {
                 />
 
                 <TouchableOpacity
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    backgroundColor: UI.accentSoft,
+                    borderWidth: 1,
+                    borderColor: UI.accentPrimary,
+                    paddingVertical: 13,
+                    borderRadius: 12,
+                    marginBottom: 16,
+                  }}
+                  onPress={() => setModalCompartirVisible(true)}
+                >
+                  <MaterialCommunityIcons
+                    name="camera-outline"
+                    size={20}
+                    color={UI.accentPrimary}
+                  />
+                  <Text
+                    style={{
+                      color: UI.accentPrimary,
+                      fontSize: 14,
+                      fontWeight: "700",
+                    }}
+                  >
+                    Crear foto del entreno
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   style={styles.btnDescartarSesion}
                   onPress={descartarEntrenamiento}
                 >
@@ -2042,6 +2141,16 @@ export default function PantallaRutina() {
               </ScrollView>
             </View>
           </Modal>
+          <ModalCompartirEntreno
+            visible={modalCompartirVisible}
+            onClose={() => setModalCompartirVisible(false)}
+            rutinaNombre={String(rutina)}
+            tiempoSegundos={tiempoGlobal}
+            volumen={calcularVolumen()}
+            series={calcularSeries()}
+            ejerciciosCount={ejerciciosSeleccionados.length}
+            records={recordsLogrados}
+          />
         </View>
       </KeyboardAvoidingView>
     </GestureHandlerRootView>
@@ -2200,21 +2309,15 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   tarjetaEjercicio: {
-    backgroundColor: UI.bgCard,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.borderSubtle,
-    overflow: "hidden",
+    backgroundColor: "transparent",
+    marginBottom: 24,
   },
   cabeceraTarjeta: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: UI.borderSubtle,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
   },
   identificadorEjercicio: {
     flexDirection: "row",
@@ -2223,23 +2326,23 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   avatarMiniatura: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: UI.bgInput,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FFF",
   },
   avatarMiniaturaPlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: UI.bgInput,
     justifyContent: "center",
     alignItems: "center",
   },
   nombreEjercicioTitulo: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
-    color: UI.textPrimary,
+    color: UI.accentPrimary,
   },
   inputNotasModerno: {
     fontSize: 12,
@@ -2294,7 +2397,7 @@ const styles = StyleSheet.create({
     borderTopColor: "rgba(255,255,255,0.03)",
   },
   filaSerieCompletada: {
-    backgroundColor: "rgba(16, 185, 129, 0.04)",
+    backgroundColor: UI.bgRowCompleted,
   },
   cajaNumeroSerie: {
     width: 44,
@@ -2329,7 +2432,12 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   inputLedgerCompletado: {
-    borderColor: "rgba(16, 185, 129, 0.2)",
+    backgroundColor: "transparent",
+    borderColor: "transparent",
+  },
+  inputLedgerFoco: {
+    borderColor: UI.borderFocus,
+    borderWidth: 1.5,
   },
   cajaAccionCheck: {
     width: 46,
@@ -2365,9 +2473,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: UI.borderSubtle,
+    marginHorizontal: 16,
+    marginTop: 10,
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: UI.bgInput,
     gap: 6,
   },
   textoAgregarSerieFila: {
