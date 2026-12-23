@@ -1,12 +1,12 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
-import * as Sharing from "expo-sharing";
 import { useRef, useState } from "react";
 import {
   Alert,
   ImageBackground,
   Modal,
+  PixelRatio,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -43,6 +43,10 @@ export default function ModalCompartirEntreno({
   const insets = useSafeAreaInsets();
   const viewShotRef = useRef<any>(null);
 
+  const pixelRatio = PixelRatio.get();
+  const anchoIG = Math.round(1440 / pixelRatio);
+  const altoIG = Math.round(2560 / pixelRatio);
+
   const [fotoUri, setFotoUri] = useState<string | null>(null);
   const [estilo, setEstilo] = useState<"clasico" | "neon">("clasico");
   const [guardando, setGuardando] = useState(false);
@@ -74,9 +78,8 @@ export default function ModalCompartirEntreno({
 
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [9, 16],
-      quality: 0.9,
+      allowsEditing: false,
+      quality: 1,
     });
 
     if (!res.canceled && res.assets[0]?.uri) {
@@ -94,10 +97,10 @@ export default function ModalCompartirEntreno({
       return;
     }
 
-    const res = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      aspect: [9, 16],
-      quality: 0.9,
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: false,
+      quality: 1,
     });
 
     if (!res.canceled && res.assets[0]?.uri) {
@@ -117,46 +120,44 @@ export default function ModalCompartirEntreno({
     try {
       setGuardando(true);
 
+      if (Constants.appOwnership === "expo") {
+        Alert.alert(
+          "Solo disponible en el APK",
+          "Expo Go en Android no permite guardar directo en la galería. Probá este botón desde tu APK instalado de TRACKER.",
+        );
+        return;
+      }
+
       if (!viewShotRef.current?.capture) {
         throw new Error("La vista previa no está lista todavía.");
       }
 
-      // 1. Captura la vista como archivo PNG temporal
-      const uri = await viewShotRef.current.capture();
+      const uri: string = await viewShotRef.current.capture();
+      const fileUri = uri.startsWith("file://") ? uri : `file://${uri}`;
 
-      // 2. Intenta guardar directo en galería (solo en APK)
-      if (Constants.appOwnership !== "expo") {
-        try {
-          const MediaLibrary = require("expo-media-library");
-          // El "true" pide permiso solo de escritura (evita el error de permisos de audio/video en Android)
-          const permiso = await MediaLibrary.requestPermissionsAsync(true);
-          if (permiso.granted) {
-            await MediaLibrary.saveToLibraryAsync(uri);
-            Alert.alert(
-              "¡Listo!",
-              "La foto de tu entreno se guardó en tu galería.",
-            );
-            return;
-          }
-        } catch (errMedia) {
-          console.warn("MediaLibrary falló, usando compartir:", errMedia);
+      const MediaLibrary = require("expo-media-library");
+
+      try {
+        await MediaLibrary.saveToLibraryAsync(fileUri);
+        Alert.alert("¡Listo!", "La foto se guardó en tu galería.");
+        return;
+      } catch {
+        const permiso = await MediaLibrary.requestPermissionsAsync(true);
+        if (!permiso.granted) {
+          Alert.alert(
+            "Permiso necesario",
+            "Activá el permiso de Fotos en los ajustes de TRACKER para guardar en tu galería.",
+          );
+          return;
         }
-      }
-
-      // 3. Plan B garantizado: abre el menú nativo para guardar o subir a Stories
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: "image/png",
-          dialogTitle: "Guardar o compartir tu entreno",
-        });
-      } else {
-        Alert.alert("Error", "No se pudo guardar ni compartir la imagen.");
+        await MediaLibrary.saveToLibraryAsync(fileUri);
+        Alert.alert("¡Listo!", "La foto se guardó en tu galería.");
       }
     } catch (e: any) {
       console.error(e);
       Alert.alert(
-        "Error",
-        `No se pudo generar la imagen: ${e?.message || "error desconocido"}`,
+        "Error al guardar",
+        e?.message || "No se pudo guardar la imagen en la galería.",
       );
     } finally {
       setGuardando(false);
@@ -291,28 +292,36 @@ export default function ModalCompartirEntreno({
 
         {/* VISTA PREVIA 9:16 */}
         <View style={styles.zonaPreview}>
-          <ViewShot
-            ref={viewShotRef}
-            options={{ format: "png", quality: 1, result: "tmpfile" }}
-            style={styles.posterFrame}
-          >
-            {fotoUri ? (
-              <ImageBackground
-                source={{ uri: fotoUri }}
-                style={styles.fondoPoster}
-                resizeMode="cover"
-              >
-                {contenidoPoster}
-              </ImageBackground>
-            ) : (
-              <LinearGradient
-                colors={["#141418", "#050507"]}
-                style={styles.fondoPoster}
-              >
-                {contenidoPoster}
-              </LinearGradient>
-            )}
-          </ViewShot>
+          <View style={styles.posterFrame}>
+            <ViewShot
+              ref={viewShotRef}
+              options={{
+                format: "png",
+                quality: 1,
+                result: "tmpfile",
+                width: anchoIG,
+                height: altoIG,
+              }}
+              style={{ flex: 1, width: "100%", height: "100%" }}
+            >
+              {fotoUri ? (
+                <ImageBackground
+                  source={{ uri: fotoUri }}
+                  style={styles.fondoPoster}
+                  resizeMode="cover"
+                >
+                  {contenidoPoster}
+                </ImageBackground>
+              ) : (
+                <LinearGradient
+                  colors={["#141418", "#050507"]}
+                  style={styles.fondoPoster}
+                >
+                  {contenidoPoster}
+                </LinearGradient>
+              )}
+            </ViewShot>
+          </View>
         </View>
 
         {/* SELECTOR DE ESTILO */}
