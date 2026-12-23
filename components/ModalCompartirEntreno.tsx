@@ -4,13 +4,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Sharing from "expo-sharing";
 import { useRef, useState } from "react";
 import {
-    Alert,
-    ImageBackground,
-    Modal,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert,
+  ImageBackground,
+  Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ViewShot from "react-native-view-shot";
@@ -117,33 +117,47 @@ export default function ModalCompartirEntreno({
     try {
       setGuardando(true);
 
-      // 1. Captura lo que está adentro de <ViewShot> como imagen PNG
+      if (!viewShotRef.current?.capture) {
+        throw new Error("La vista previa no está lista todavía.");
+      }
+
+      // 1. Captura la vista como archivo PNG temporal
       const uri = await viewShotRef.current.capture();
 
-      // 2. Solo usa MediaLibrary si NO estamos en Expo Go (funciona en el APK)
+      // 2. Intenta guardar directo en galería (solo en APK)
       if (Constants.appOwnership !== "expo") {
-        const MediaLibrary = require("expo-media-library");
-        const permiso = await MediaLibrary.requestPermissionsAsync();
-        if (permiso.granted) {
-          await MediaLibrary.saveToLibraryAsync(uri);
-          Alert.alert(
-            "¡Listo!",
-            "La foto de tu entreno se guardó en tu galería.",
-          );
-          return;
+        try {
+          const MediaLibrary = require("expo-media-library");
+          // El "true" pide permiso solo de escritura (evita el error de permisos de audio/video en Android)
+          const permiso = await MediaLibrary.requestPermissionsAsync(true);
+          if (permiso.granted) {
+            await MediaLibrary.saveToLibraryAsync(uri);
+            Alert.alert(
+              "¡Listo!",
+              "La foto de tu entreno se guardó en tu galería.",
+            );
+            return;
+          }
+        } catch (errMedia) {
+          console.warn("MediaLibrary falló, usando compartir:", errMedia);
         }
       }
 
-      // 3. En Expo Go (o sin permiso de galería): abre compartir / guardar
+      // 3. Plan B garantizado: abre el menú nativo para guardar o subir a Stories
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
           mimeType: "image/png",
           dialogTitle: "Guardar o compartir tu entreno",
         });
+      } else {
+        Alert.alert("Error", "No se pudo guardar ni compartir la imagen.");
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      Alert.alert("Error", "No se pudo generar la imagen.");
+      Alert.alert(
+        "Error",
+        `No se pudo generar la imagen: ${e?.message || "error desconocido"}`,
+      );
     } finally {
       setGuardando(false);
     }
@@ -279,7 +293,7 @@ export default function ModalCompartirEntreno({
         <View style={styles.zonaPreview}>
           <ViewShot
             ref={viewShotRef}
-            options={{ format: "png", quality: 1 }}
+            options={{ format: "png", quality: 1, result: "tmpfile" }}
             style={styles.posterFrame}
           >
             {fotoUri ? (

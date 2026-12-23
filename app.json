@@ -4,7 +4,7 @@
     "slug": "gym-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/tracker_logo_1024x1024.png",
     "scheme": "gymtracker",
     "userInterfaceStyle": "dark",
     "ios": {
@@ -13,7 +13,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#000000",
-        "foregroundImage": "./assets/images/Logotipo minimalista de fitness TRACKER.png"
+        "foregroundImage": "./assets/images/tracker_logo_1024x1024.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.valentino.gymtracker",
@@ -45,7 +45,14 @@
       "expo-font",
       "expo-image",
       "expo-image-picker",
-      "expo-media-library",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "TRACKER necesita permiso para guardar las fotos de tus entrenamientos.",
+          "savePhotosPermission": "TRACKER necesita permiso para guardar tus fotos en la galería.",
+          "granularPermissions": ["photo"]
+        }
+      ],
       "expo-sharing",
       "expo-status-bar",
       "expo-web-browser"
