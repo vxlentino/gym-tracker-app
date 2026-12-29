@@ -135,7 +135,7 @@ export default function ModalCompartirEntreno({
       const uri: string = await viewShotRef.current.capture();
       const fileUri = uri.startsWith("file://") ? uri : `file://${uri}`;
 
-      const MediaLibrary = require("expo-media-library");
+      const MediaLibrary = require("expo-media-library/legacy");
 
       try {
         await MediaLibrary.saveToLibraryAsync(fileUri);

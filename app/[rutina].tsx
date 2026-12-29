@@ -1,13 +1,17 @@
 import {
   cancelarNotificacionDescanso,
   iniciarNotificacionDescanso,
-  pedirPermisosNotificacion,
+  KEY_ESTADO_DESCANSO,
+  manejarAccionNotificacion,
+  pausarNotificacionDescanso,
+  pedirPermisoNotificaciones,
 } from "../utils/notificacionDescanso";
 
 import ModalCompartirEntreno from "../components/ModalCompartirEntreno";
 
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
 import * as Haptics from "expo-haptics";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -196,7 +200,7 @@ export default function PantallaRutina() {
     cargarHistorial();
     cargarEstadoGlobal();
     cargarNombre();
-    pedirPermisosNotificacion();
+    pedirPermisoNotificaciones();
   }, []);
 
   const cargarEstadoGlobal = async () => {
@@ -280,18 +284,85 @@ export default function PantallaRutina() {
     return () => clearInterval(interval);
   }, [rutinaActiva, activo, timerGlobalActivo]);
 
-  // Al volver del segundo plano, sincroniza al instante
+  // Sincroniza los botones de la notificación (-15s, Pausar/Reanudar, +15s) y la vuelta del segundo plano
   useEffect(() => {
-    const subscription = AppState.addEventListener("change", (nextAppState) => {
-      if (
-        appState.current.match(/inactive|background/) &&
-        nextAppState === "active"
-      ) {
-        sincronizarTiempos();
+    const aplicarEstadoNotif = (estado: any) => {
+      if (!estado || !estado.activo) {
+        finDescansoRef.current = null;
+        setActivo(false);
+        setSegundos(0);
+        AsyncStorage.removeItem("@descanso_activo");
+        return;
       }
-      appState.current = nextAppState;
-    });
-    return () => subscription.remove();
+
+      if (estado.pausado) {
+        finDescansoRef.current = null;
+        setActivo(false);
+        setSegundos(estado.segundosRestantes);
+        AsyncStorage.removeItem("@descanso_activo");
+      } else {
+        const restantes = Math.max(
+          0,
+          Math.ceil((estado.finTimestamp - Date.now()) / 1000),
+        );
+        if (restantes <= 0) {
+          finDescansoRef.current = null;
+          setActivo(false);
+          setSegundos(0);
+          AsyncStorage.removeItem("@descanso_activo");
+        } else {
+          finDescansoRef.current = estado.finTimestamp;
+          setActivo(true);
+          setSegundos(restantes);
+          AsyncStorage.setItem(
+            "@descanso_activo",
+            JSON.stringify({ endTime: estado.finTimestamp }),
+          );
+        }
+      }
+    };
+
+    // 1. Si tocás los botones de la notificación con la app abierta
+    let unsubNotifee: (() => void) | undefined;
+    if (Constants.appOwnership !== "expo") {
+      try {
+        const notifee = require("@notifee/react-native").default;
+        const { EventType } = require("@notifee/react-native");
+        unsubNotifee = notifee.onForegroundEvent(
+          async ({ type, detail }: any) => {
+            if (type === EventType.ACTION_PRESS) {
+              const nuevoEstado = await manejarAccionNotificacion(
+                detail.pressAction?.id,
+              );
+              if (nuevoEstado) aplicarEstadoNotif(nuevoEstado);
+            }
+          },
+        );
+      } catch {}
+    }
+
+    // 2. Al volver del segundo plano, sincroniza el tiempo y posibles toques en la notificación
+    const subscription = AppState.addEventListener(
+      "change",
+      async (nextAppState) => {
+        if (
+          appState.current.match(/inactive|background/) &&
+          nextAppState === "active"
+        ) {
+          const raw = await AsyncStorage.getItem(KEY_ESTADO_DESCANSO);
+          if (raw) {
+            aplicarEstadoNotif(JSON.parse(raw));
+          }
+          sincronizarTiempos();
+        }
+        appState.current = nextAppState;
+      },
+    );
+
+    return () => {
+      if (unsubNotifee) unsubNotifee();
+      subscription.remove();
+    };
   }, []);
 
   const iniciarDescanso = (tiempoEnSegundos: number, nombreEj: string = "") => {
@@ -299,7 +370,7 @@ export default function PantallaRutina() {
     finDescansoRef.current = endTime;
     setSegundos(tiempoEnSegundos);
     setActivo(true);
-    iniciarNotificacionDescanso(endTime, nombreEj); // <-- NUEVO
+    iniciarNotificacionDescanso(tiempoEnSegundos);
     AsyncStorage.setItem(
       "@descanso_activo",
       JSON.stringify({ endTime, ejercicio: nombreEj }),
@@ -311,13 +382,38 @@ export default function PantallaRutina() {
       finDescansoRef.current = null;
       setActivo(false);
       AsyncStorage.removeItem("@descanso_activo");
-      cancelarNotificacionDescanso();
-    } else {
+      pausarNotificacionDescanso(segundos);
+    } else if (segundos > 0) {
       const endTime = Date.now() + segundos * 1000;
       finDescansoRef.current = endTime;
       setActivo(true);
       AsyncStorage.setItem("@descanso_activo", JSON.stringify({ endTime }));
-      iniciarNotificacionDescanso(endTime);
+      iniciarNotificacionDescanso(segundos);
+    }
+  };
+
+  const ajustarDescanso = (delta: number) => {
+    const n = Math.max(0, segundos + delta);
+    setSegundos(n);
+
+    if (n <= 0) {
+      finDescansoRef.current = null;
+      setActivo(false);
+      AsyncStorage.removeItem("@descanso_activo");
+      cancelarNotificacionDescanso();
+      return;
+    }
+
+    if (activo) {
+      const nuevoFin = Date.now() + n * 1000;
+      finDescansoRef.current = nuevoFin;
+      AsyncStorage.setItem(
+        "@descanso_activo",
+        JSON.stringify({ endTime: nuevoFin }),
+      );
+      iniciarNotificacionDescanso(n);
+    } else {
+      pausarNotificacionDescanso(n);
     }
   };
 
@@ -1275,20 +1371,7 @@ export default function PantallaRutina() {
               <View style={styles.dockTimerContenido}>
                 <TouchableOpacity
                   style={styles.btnMicroAjuste}
-                  onPress={() =>
-                    setSegundos((s) => {
-                      const n = Math.max(0, s - 15);
-                      if (activo) {
-                        const nuevoFin = Date.now() + n * 1000; // <-- NUEVO
-                        finDescansoRef.current = nuevoFin; // <-- NUEVO
-                        AsyncStorage.setItem(
-                          "@descanso_activo",
-                          JSON.stringify({ endTime: nuevoFin }),
-                        );
-                      }
-                      return n;
-                    })
-                  }
+                  onPress={() => ajustarDescanso(-15)}
                 >
                   <Text style={styles.textoMicroAjuste}>-15</Text>
                 </TouchableOpacity>
@@ -1304,6 +1387,13 @@ export default function PantallaRutina() {
                     {formatearDescanso(segundos)}
                   </Text>
                 </View>
+
+                <TouchableOpacity
+                  style={styles.btnMicroAjuste}
+                  onPress={() => ajustarDescanso(15)}
+                >
+                  <Text style={styles.textoMicroAjuste}>+15</Text>
+                </TouchableOpacity>
 
                 <TouchableOpacity
                   style={styles.btnMicroAjuste}
