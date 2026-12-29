@@ -440,7 +440,12 @@ export default function HomeScreen() {
           transparent={true}
           visible={modalNombreVisible}
         >
-          <View style={styles.backdropModal}>
+          <View
+            style={[
+              styles.backdropModal,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
             <View style={styles.cajaModalCentrada}>
               <Text style={styles.tituloModalCentered}>¡Bienvenido!</Text>
               <Text style={styles.subtituloModalCentered}>
@@ -471,7 +476,12 @@ export default function HomeScreen() {
           visible={modalCarpetaVisible}
           onRequestClose={() => setModalCarpetaVisible(false)}
         >
-          <View style={styles.backdropModal}>
+          <View
+            style={[
+              styles.backdropModal,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
             <View style={styles.cajaModalCentrada}>
               <Text style={styles.tituloModalCentered}>Nueva carpeta</Text>
               <TextInput
@@ -507,7 +517,12 @@ export default function HomeScreen() {
           visible={modalRutinaVisible}
           onRequestClose={() => setModalRutinaVisible(false)}
         >
-          <View style={styles.backdropModal}>
+          <View
+            style={[
+              styles.backdropModal,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
             <View style={styles.cajaModalCentrada}>
               <Text style={styles.tituloModalCentered}>Nueva rutina</Text>
               <TextInput
@@ -544,7 +559,12 @@ export default function HomeScreen() {
           onRequestClose={() => setOpcionesCarpetaId(null)}
         >
           <View style={styles.backdropModalSheet}>
-            <View style={styles.sheetModal}>
+            <View
+              style={[
+                styles.sheetModal,
+                { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+              ]}
+            >
               <View style={styles.handleSheet} />
               <Text style={styles.tituloSheet}>Opciones de carpeta</Text>
               <TouchableOpacity
@@ -598,7 +618,12 @@ export default function HomeScreen() {
           visible={modalEditarCarpetaVisible}
           onRequestClose={() => setModalEditarCarpetaVisible(false)}
         >
-          <View style={styles.backdropModal}>
+          <View
+            style={[
+              styles.backdropModal,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
             <View style={styles.cajaModalCentrada}>
               <Text style={styles.tituloModalCentered}>Renombrar carpeta</Text>
               <TextInput
@@ -636,7 +661,12 @@ export default function HomeScreen() {
           onRequestClose={() => setOpcionesRutinaSeleccionada(null)}
         >
           <View style={styles.backdropModalSheet}>
-            <View style={styles.sheetModal}>
+            <View
+              style={[
+                styles.sheetModal,
+                { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+              ]}
+            >
               <View style={styles.handleSheet} />
               <Text style={styles.tituloSheet}>Opciones de rutina</Text>
               <TouchableOpacity
@@ -697,7 +727,12 @@ export default function HomeScreen() {
             setRutinaAEditar(null);
           }}
         >
-          <View style={styles.backdropModal}>
+          <View
+            style={[
+              styles.backdropModal,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
             <View style={styles.cajaModalCentrada}>
               <Text style={styles.tituloModalCentered}>Renombrar rutina</Text>
               <TextInput
@@ -737,7 +772,12 @@ export default function HomeScreen() {
             setItemAEliminar(null);
           }}
         >
-          <View style={styles.backdropModal}>
+          <View
+            style={[
+              styles.backdropModal,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
             <View style={styles.cajaModalCentrada}>
               <MaterialCommunityIcons
                 name="alert-circle-outline"

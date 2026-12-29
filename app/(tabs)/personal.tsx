@@ -1084,7 +1084,12 @@ export default function PantallaPersonal() {
           style={styles.backdropModal}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <View style={styles.sheetModal}>
+          <View
+            style={[
+              styles.sheetModal,
+              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+            ]}
+          >
             <View style={styles.handleSheet} />
             <View style={styles.headerModal}>
               <Text style={styles.tituloModal}>Mis datos</Text>

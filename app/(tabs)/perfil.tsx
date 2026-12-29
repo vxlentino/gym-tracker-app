@@ -423,7 +423,12 @@ export default function PantallaPerfil() {
         visible={modalEditarVisible}
         onRequestClose={() => setModalEditarVisible(false)}
       >
-        <View style={styles.backdropModal}>
+        <View
+          style={[
+            styles.backdropModal,
+            { paddingBottom: Math.max(insets.bottom, 16) },
+          ]}
+        >
           <View style={styles.cajaModal}>
             <Text style={styles.tituloModal}>Editar perfil</Text>
 

@@ -149,7 +149,10 @@ export default function PantallaAjustes() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContainer}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: 32 + Math.max(insets.bottom, 16) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.tituloSeccion}>Cuenta</Text>
@@ -281,7 +284,12 @@ export default function PantallaAjustes() {
         visible={modalEditarVisible}
         onRequestClose={() => setModalEditarVisible(false)}
       >
-        <View style={styles.backdropModal}>
+        <View
+          style={[
+            styles.backdropModal,
+            { paddingBottom: Math.max(insets.bottom, 16) },
+          ]}
+        >
           <View style={styles.cajaModal}>
             <Text style={styles.tituloModal}>Editar perfil</Text>
 

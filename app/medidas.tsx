@@ -161,7 +161,10 @@ export default function PantallaMedidas() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContainer}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: 48 + Math.max(insets.bottom, 16) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {historialMedidas.length === 0 ? (
@@ -249,7 +252,12 @@ export default function PantallaMedidas() {
         transparent={true}
         visible={modalGeneroVisible}
       >
-        <View style={styles.backdropModal}>
+        <View
+          style={[
+            styles.backdropModal,
+            { paddingBottom: Math.max(insets.bottom, 16) },
+          ]}
+        >
           <View style={styles.cajaModal}>
             <Text style={styles.tituloModal}>Perfil Físico</Text>
             <Text style={styles.subtituloModal}>
@@ -294,7 +302,12 @@ export default function PantallaMedidas() {
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.backdropModalSheet}>
-          <View style={styles.sheetModal}>
+          <View
+            style={[
+              styles.sheetModal,
+              { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+            ]}
+          >
             <View style={styles.handleSheet} />
             <Text style={styles.tituloSheet}>Registrar medidas</Text>
 

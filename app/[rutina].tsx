@@ -1055,7 +1055,8 @@ export default function PantallaRutina() {
             contentContainerStyle={{
               paddingTop: 10,
               // Le damos un respiro enorme extra cuando el teclado está abierto
-              paddingBottom: tecladoVisible ? 280 : 160,
+              paddingBottom:
+                (tecladoVisible ? 280 : 160) + Math.max(insets.bottom, 16),
             }}
             ListFooterComponent={
               <TouchableOpacity
@@ -1372,7 +1373,7 @@ export default function PantallaRutina() {
             <View
               style={[
                 styles.dockTimerFlotante,
-                { paddingBottom: insets.bottom > 0 ? insets.bottom + 8 : 16 },
+                { paddingBottom: Math.max(insets.bottom, 16) + 8 },
               ]}
             >
               <View style={styles.dockTimerContenido}>
@@ -1469,7 +1470,12 @@ export default function PantallaRutina() {
             onRequestClose={() => setOpcionesEjercicioId(null)}
           >
             <View style={styles.backdropModal}>
-              <View style={styles.sheetModal}>
+              <View
+                style={[
+                  styles.sheetModal,
+                  { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+                ]}
+              >
                 <View style={styles.handleSheet} />
                 <Text style={styles.tituloSheet}>Opciones de ejercicio</Text>
 
@@ -1545,7 +1551,7 @@ export default function PantallaRutina() {
                 <View
                   style={[
                     styles.sheetModalGrande,
-                    { paddingBottom: insets.bottom + 20 },
+                    { paddingBottom: Math.max(insets.bottom, 16) + 16 },
                   ]}
                 >
                   <View style={styles.cabeceraModalStandard}>
@@ -1625,7 +1631,10 @@ export default function PantallaRutina() {
             <View
               style={[
                 styles.pantallaModalCompleta,
-                { paddingTop: Math.max(insets.top, 20) },
+                {
+                  paddingTop: Math.max(insets.top, 20),
+                  paddingBottom: Math.max(insets.bottom, 16),
+                },
               ]}
             >
               <View style={styles.navBarCatalogo}>
@@ -1750,7 +1759,7 @@ export default function PantallaRutina() {
                 keyExtractor={(e) => e.id}
                 contentContainerStyle={{
                   paddingHorizontal: 16,
-                  paddingBottom: 60,
+                  paddingBottom: 60 + Math.max(insets.bottom, 16),
                 }}
                 ListEmptyComponent={
                   <Text style={styles.textoVacio}>
@@ -1818,7 +1827,10 @@ export default function PantallaRutina() {
             <View
               style={[
                 styles.pantallaModalCompleta,
-                { paddingTop: Math.max(insets.top, 20) },
+                {
+                  paddingTop: Math.max(insets.top, 20),
+                  paddingBottom: Math.max(insets.bottom, 16),
+                },
               ]}
             >
               <View style={styles.navBarCatalogo}>
@@ -1830,6 +1842,9 @@ export default function PantallaRutina() {
               </View>
 
               <FlatList
+                contentContainerStyle={{
+                  paddingBottom: Math.max(insets.bottom, 16) + 24,
+                }}
                 data={(tipoSelectorAbierto === "equipamiento" ||
                 tipoSelectorAbierto === "filtroEquipoCat"
                   ? EQUIPAMIENTO
@@ -1879,7 +1894,12 @@ export default function PantallaRutina() {
             onRequestClose={() => setEjercicioDetalle(null)}
           >
             <View style={styles.backdropModal}>
-              <View style={styles.sheetDetalle}>
+              <View
+                style={[
+                  styles.sheetDetalle,
+                  { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+                ]}
+              >
                 <Text style={styles.tituloDetalleEjercicio}>
                   {ejercicioDetalle?.nombre}
                 </Text>
@@ -1922,7 +1942,12 @@ export default function PantallaRutina() {
             onRequestClose={() => setEjercicioEditandoDescanso(null)}
           >
             <View style={styles.backdropModal}>
-              <View style={styles.sheetModal}>
+              <View
+                style={[
+                  styles.sheetModal,
+                  { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+                ]}
+              >
                 <Text style={styles.tituloSheet}>Tiempo de descanso</Text>
                 <View style={styles.filaControladoresTiempo}>
                   <View style={styles.columnaStepper}>
@@ -2010,7 +2035,12 @@ export default function PantallaRutina() {
             onRequestClose={() => setModalTimerGlobalVisible(false)}
           >
             <View style={styles.backdropModal}>
-              <View style={styles.sheetModal}>
+              <View
+                style={[
+                  styles.sheetModal,
+                  { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+                ]}
+              >
                 <Text style={styles.tituloSheet}>Temporizador adicional</Text>
                 <View style={styles.filaControladoresTiempo}>
                   <View style={styles.columnaStepper}>
@@ -2127,7 +2157,10 @@ export default function PantallaRutina() {
             <View
               style={[
                 styles.pantallaModalCompleta,
-                { paddingTop: Math.max(insets.top, 20) },
+                {
+                  paddingTop: Math.max(insets.top, 20),
+                  paddingBottom: Math.max(insets.bottom, 16),
+                },
               ]}
             >
               <View style={styles.navBarCatalogo}>
@@ -2145,7 +2178,12 @@ export default function PantallaRutina() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={{ padding: 20 }}>
+              <ScrollView
+                style={{ padding: 20 }}
+                contentContainerStyle={{
+                  paddingBottom: 32 + Math.max(insets.bottom, 16),
+                }}
+              >
                 <Text style={styles.tituloResumenRutina}>{rutina}</Text>
 
                 <View style={styles.tarjetaStatsResumen}>

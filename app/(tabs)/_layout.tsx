@@ -1,10 +1,12 @@
 import { Tabs } from "expo-router";
 import { Dumbbell, Sparkles, User } from "lucide-react-native";
-import { Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../context/ThemeContext";
 
 export default function TabLayout() {
   const { ui } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 8);
 
   return (
     <Tabs
@@ -16,8 +18,8 @@ export default function TabLayout() {
           backgroundColor: ui.tabBarBg,
           borderTopColor: ui.tabBarBorder,
           borderTopWidth: 1,
-          height: Platform.OS === "android" ? 64 : 84,
-          paddingBottom: Platform.OS === "android" ? 10 : 28,
+          height: 58 + bottomInset,
+          paddingBottom: bottomInset,
           paddingTop: 8,
         },
         tabBarLabelStyle: {

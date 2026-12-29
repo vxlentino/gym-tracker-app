@@ -320,7 +320,10 @@ export default function PantallaCatalogo() {
       <FlatList
         data={ejerciciosFiltrados}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 50 }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingBottom: 36 + Math.max(insets.bottom, 16),
+        }}
         ListEmptyComponent={
           <Text style={styles.textoVacio}>No se encontraron ejercicios.</Text>
         }
@@ -393,7 +396,10 @@ export default function PantallaCatalogo() {
         <View
           style={[
             styles.pantallaModalCompleta,
-            { paddingTop: Math.max(insets.top, 20) },
+            {
+              paddingTop: Math.max(insets.top, 20),
+              paddingBottom: Math.max(insets.bottom, 16),
+            },
           ]}
         >
           <View style={styles.navBarCatalogo}>
@@ -412,7 +418,10 @@ export default function PantallaCatalogo() {
 
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ padding: 16 }}
+            contentContainerStyle={{
+              padding: 16,
+              paddingBottom: 32 + Math.max(insets.bottom, 16),
+            }}
           >
             <TouchableOpacity
               style={styles.btnAgregarFoto}
@@ -539,7 +548,10 @@ export default function PantallaCatalogo() {
         <View
           style={[
             styles.pantallaModalCompleta,
-            { paddingTop: Math.max(insets.top, 20) },
+            {
+              paddingTop: Math.max(insets.top, 20),
+              paddingBottom: Math.max(insets.bottom, 16),
+            },
           ]}
         >
           <View style={styles.navBarCatalogo}>
@@ -591,7 +603,9 @@ export default function PantallaCatalogo() {
               item.toLowerCase().includes(busquedaSubModal.toLowerCase()),
             )}
             keyExtractor={(item) => item}
-            contentContainerStyle={{ paddingBottom: 50 }}
+            contentContainerStyle={{
+              paddingBottom: 36 + Math.max(insets.bottom, 16),
+            }}
             renderItem={({ item }) => {
               let estaSeleccionado = false;
               if (tipoSelectorAbierto === "equipamiento")
