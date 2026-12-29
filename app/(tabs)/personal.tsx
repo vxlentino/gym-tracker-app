@@ -110,19 +110,14 @@ export default function PantallaPersonal() {
   useEffect(() => {
     const cargarEstadoInicial = async () => {
       try {
-        const [
-          planRaw,
-          chatRaw,
-          datosRaw,
-          carpetaIdRaw,
-          carpetasRaw,
-        ] = await Promise.all([
-          AsyncStorage.getItem(KEY_ULTIMO_PLAN),
-          AsyncStorage.getItem(KEY_CHAT_PLAN),
-          AsyncStorage.getItem(KEY_DATOS_COACH),
-          AsyncStorage.getItem(KEY_CARPETA_IA_ID),
-          AsyncStorage.getItem(KEY_CARPETAS),
-        ]);
+        const [planRaw, chatRaw, datosRaw, carpetaIdRaw, carpetasRaw] =
+          await Promise.all([
+            AsyncStorage.getItem(KEY_ULTIMO_PLAN),
+            AsyncStorage.getItem(KEY_CHAT_PLAN),
+            AsyncStorage.getItem(KEY_DATOS_COACH),
+            AsyncStorage.getItem(KEY_CARPETA_IA_ID),
+            AsyncStorage.getItem(KEY_CARPETAS),
+          ]);
 
         if (planRaw) {
           try {
@@ -240,7 +235,11 @@ export default function PantallaPersonal() {
     if (vista === "plan") {
       Keyboard.dismiss();
       setHayPlanNuevo(false);
-      if (subTabPlan === "entrenamiento" && !tieneEntrenamiento && tieneNutricion) {
+      if (
+        subTabPlan === "entrenamiento" &&
+        !tieneEntrenamiento &&
+        tieneNutricion
+      ) {
         setSubTabPlan("alimentacion");
       } else if (
         subTabPlan === "alimentacion" &&
@@ -418,7 +417,9 @@ export default function PantallaPersonal() {
         marcoPlanActualizado = true;
 
         // Seleccionar automáticamente la sub-pestaña relevante si es un plan parcial
-        const nuevoTieneEntreno = Boolean(planNuevo?.entrenamiento?.dias?.length);
+        const nuevoTieneEntreno = Boolean(
+          planNuevo?.entrenamiento?.dias?.length,
+        );
         const nuevoTieneNutri = Boolean(planNuevo?.nutricion?.comidas?.length);
         if (nuevoTieneEntreno && !nuevoTieneNutri) {
           setSubTabPlan("entrenamiento");
@@ -591,7 +592,7 @@ export default function PantallaPersonal() {
                     color={UI.accentPrimary}
                   />
                 </View>
-                <Text style={styles.emptyChatTitle}>Coach TRACKER</Text>
+                <Text style={styles.emptyChatTitle}>Coach</Text>
                 <Text style={styles.emptyChatSubtitle}>
                   Entrenamiento y nutrición basados en evidencia científica.
                   Pedime un plan, ajustá tu rutina o sacate cualquier duda.
