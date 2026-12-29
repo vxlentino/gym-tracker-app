@@ -1,8 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
+  Alert,
+  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -16,6 +19,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { UI } from "../../constants/ui";
 
+const FOTO_PERFIL_KEY = "@foto_perfil_usuario";
+
 export default function PantallaPerfil() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -28,8 +33,10 @@ export default function PantallaPerfil() {
 
   const [nombreUsuario, setNombreUsuario] = useState("Atleta");
   const [generoUsuario, setGeneroUsuario] = useState<string | null>(null);
+  const [fotoPerfil, setFotoPerfil] = useState<string | null>(null);
+  const [fotoError, setFotoError] = useState(false);
 
-  const [modalConfigVisible, setModalConfigVisible] = useState(false);
+  const [modalEditarVisible, setModalEditarVisible] = useState(false);
   const [inputNombre, setInputNombre] = useState("");
   const [inputGenero, setInputGenero] = useState<string | null>(null);
   const [filtroGrafico, setFiltroGrafico] = useState("Volumen");
@@ -43,11 +50,16 @@ export default function PantallaPerfil() {
 
   const cargarDatosPerfil = async () => {
     try {
-      const nombreGuardado = await AsyncStorage.getItem("@nombre_usuario");
-      if (nombreGuardado) setNombreUsuario(nombreGuardado);
+      const [nombreGuardado, generoGuardado, fotoGuardada] = await Promise.all([
+        AsyncStorage.getItem("@nombre_usuario"),
+        AsyncStorage.getItem("@genero_usuario"),
+        AsyncStorage.getItem(FOTO_PERFIL_KEY),
+      ]);
 
-      const generoGuardado = await AsyncStorage.getItem("@genero_usuario");
-      if (generoGuardado) setGeneroUsuario(generoGuardado);
+      setNombreUsuario(nombreGuardado || "Atleta");
+      setGeneroUsuario(generoGuardado || null);
+      setFotoPerfil(fotoGuardada || null);
+      setFotoError(false);
     } catch (error) {
       console.error(error);
     }
@@ -82,13 +94,83 @@ export default function PantallaPerfil() {
     return `${minutos}m`;
   };
 
-  const abrirConfiguracion = () => {
-    setInputNombre(nombreUsuario);
-    setInputGenero(generoUsuario);
-    setModalConfigVisible(true);
+  const seleccionarFotoPerfil = async () => {
+    try {
+      const { status } =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Permiso requerido",
+          "Necesitamos acceso a tu galería de fotos para elegir una foto de perfil.",
+        );
+        return;
+      }
+
+      const resultado = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (!resultado.canceled && resultado.assets?.[0]?.uri) {
+        const nuevaUri = resultado.assets[0].uri;
+        await AsyncStorage.setItem(FOTO_PERFIL_KEY, nuevaUri);
+        setFotoPerfil(nuevaUri);
+        setFotoError(false);
+      }
+    } catch (error) {
+      console.error(error);
+      Alert.alert("Error", "No se pudo seleccionar la foto de perfil.");
+    }
   };
 
-  const guardarConfiguracion = async () => {
+  const quitarFotoPerfil = async () => {
+    try {
+      await AsyncStorage.removeItem(FOTO_PERFIL_KEY);
+      setFotoPerfil(null);
+      setFotoError(false);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const abrirOpcionesFoto = () => {
+    const opciones: {
+      text: string;
+      style?: "default" | "cancel" | "destructive";
+      onPress?: () => void;
+    }[] = [
+      {
+        text: "Elegir de la galería",
+        onPress: () => {
+          void seleccionarFotoPerfil();
+        },
+      },
+    ];
+
+    if (fotoPerfil && !fotoError) {
+      opciones.push({
+        text: "Quitar foto",
+        style: "destructive",
+        onPress: () => {
+          void quitarFotoPerfil();
+        },
+      });
+    }
+
+    opciones.push({ text: "Cancelar", style: "cancel" });
+
+    Alert.alert("Foto de perfil", "Elegí una opción", opciones);
+  };
+
+  const abrirEditarPerfil = () => {
+    setInputNombre(nombreUsuario);
+    setInputGenero(generoUsuario);
+    setModalEditarVisible(true);
+  };
+
+  const guardarPerfil = async () => {
     try {
       if (inputNombre.trim() !== "") {
         await AsyncStorage.setItem("@nombre_usuario", inputNombre.trim());
@@ -98,11 +180,14 @@ export default function PantallaPerfil() {
         await AsyncStorage.setItem("@genero_usuario", inputGenero);
         setGeneroUsuario(inputGenero);
       }
-      setModalConfigVisible(false);
+      setModalEditarVisible(false);
     } catch (error) {
       console.error(error);
     }
   };
+
+  const mostrarFoto = Boolean(fotoPerfil) && !fotoError;
+  const inicialUsuario = (nombreUsuario.trim().charAt(0) || "A").toUpperCase();
 
   const datosVolumen = [
     { value: 4500, label: "L" },
@@ -139,23 +224,52 @@ export default function PantallaPerfil() {
       contentContainerStyle={{ paddingBottom: 120 }}
     >
       <View style={styles.cabeceraPerfil}>
-        <View style={styles.avatarContainer}>
-          <Text style={styles.avatarTexto}>
-            {nombreUsuario.charAt(0).toUpperCase()}
-          </Text>
-        </View>
-        <View style={styles.infoUsuario}>
-          <Text style={styles.nombreUsuario} numberOfLines={1}>
-            {nombreUsuario}
-          </Text>
+        <TouchableOpacity
+          style={styles.avatarWrapper}
+          onPress={abrirOpcionesFoto}
+          activeOpacity={0.8}
+          accessibilityLabel="Cambiar foto de perfil"
+        >
+          <View style={styles.avatarContainer}>
+            {mostrarFoto ? (
+              <Image
+                source={{ uri: fotoPerfil! }}
+                style={styles.avatarImagen}
+                resizeMode="cover"
+                onError={() => setFotoError(true)}
+              />
+            ) : (
+              <Text style={styles.avatarTexto}>{inicialUsuario}</Text>
+            )}
+          </View>
+          <View style={styles.badgeCamara}>
+            <MaterialCommunityIcons name="camera" size={12} color="#FFFFFF" />
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.infoUsuario}
+          onPress={abrirEditarPerfil}
+          activeOpacity={0.75}
+        >
+          <View style={styles.filaNombre}>
+            <Text style={styles.nombreUsuario} numberOfLines={1}>
+              {nombreUsuario}
+            </Text>
+            <MaterialCommunityIcons
+              name="pencil-outline"
+              size={15}
+              color={UI.textMuted}
+            />
+          </View>
           <View style={styles.filaTop}>
             <Text style={styles.labelTop}>Entrenos</Text>
             <Text style={styles.valorTop}>{estadisticas.entrenos}</Text>
           </View>
-        </View>
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.botonEngranaje}
-          onPress={abrirConfiguracion}
+          onPress={() => router.push("/ajustes")}
+          accessibilityLabel="Abrir ajustes"
         >
           <MaterialCommunityIcons
             name="cog-outline"
@@ -303,18 +417,62 @@ export default function PantallaPerfil() {
       <Modal
         animationType="fade"
         transparent={true}
-        visible={modalConfigVisible}
-        onRequestClose={() => setModalConfigVisible(false)}
+        visible={modalEditarVisible}
+        onRequestClose={() => setModalEditarVisible(false)}
       >
         <View style={styles.backdropModal}>
           <View style={styles.cajaModal}>
-            <Text style={styles.tituloModal}>Ajustes de Perfil</Text>
+            <Text style={styles.tituloModal}>Editar perfil</Text>
+
+            <View style={styles.seccionFotoModal}>
+              <View style={styles.avatarModal}>
+                {mostrarFoto ? (
+                  <Image
+                    source={{ uri: fotoPerfil! }}
+                    style={styles.avatarImagen}
+                    resizeMode="cover"
+                    onError={() => setFotoError(true)}
+                  />
+                ) : (
+                  <Text style={styles.avatarModalTexto}>{inicialUsuario}</Text>
+                )}
+              </View>
+              <View style={styles.accionesFotoModal}>
+                <TouchableOpacity
+                  style={styles.btnFotoSecundario}
+                  onPress={seleccionarFotoPerfil}
+                >
+                  <MaterialCommunityIcons
+                    name="image-outline"
+                    size={16}
+                    color={UI.accentPrimary}
+                  />
+                  <Text style={styles.textoBtnFotoPrimario}>
+                    {mostrarFoto ? "Cambiar foto" : "Elegir foto"}
+                  </Text>
+                </TouchableOpacity>
+                {mostrarFoto && (
+                  <TouchableOpacity
+                    style={styles.btnFotoQuitar}
+                    onPress={quitarFotoPerfil}
+                  >
+                    <MaterialCommunityIcons
+                      name="trash-can-outline"
+                      size={16}
+                      color={UI.accentDanger}
+                    />
+                    <Text style={styles.textoBtnFotoQuitar}>Quitar</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
 
             <Text style={styles.labelFormulario}>Apodo o Nombre</Text>
             <TextInput
               style={styles.inputFormulario}
               value={inputNombre}
               onChangeText={setInputNombre}
+              placeholder="Tu nombre"
               placeholderTextColor={UI.textMuted}
             />
 
@@ -357,13 +515,13 @@ export default function PantallaPerfil() {
             <View style={styles.filaBotonesAccion}>
               <TouchableOpacity
                 style={styles.btnSecundarioMitad}
-                onPress={() => setModalConfigVisible(false)}
+                onPress={() => setModalEditarVisible(false)}
               >
                 <Text style={styles.textoBtnSecundarioMitad}>Cerrar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.btnPrimarioMitad}
-                onPress={guardarConfiguracion}
+                onPress={guardarPerfil}
               >
                 <Text style={styles.textoBtnPrimarioMitad}>Guardar</Text>
               </TouchableOpacity>
@@ -385,6 +543,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: UI.borderSubtle,
   },
+  avatarWrapper: {
+    position: "relative",
+    marginRight: 16,
+  },
   avatarContainer: {
     width: 60,
     height: 60,
@@ -394,15 +556,38 @@ const styles = StyleSheet.create({
     borderColor: UI.accentPrimary,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 16,
+    overflow: "hidden",
+  },
+  avatarImagen: {
+    width: "100%",
+    height: "100%",
   },
   avatarTexto: { color: UI.accentPrimary, fontSize: 24, fontWeight: "800" },
-  infoUsuario: { flex: 1 },
+  badgeCamara: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: UI.accentPrimary,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: UI.bgApp,
+  },
+  infoUsuario: { flex: 1, marginRight: 10 },
+  filaNombre: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 4,
+  },
   nombreUsuario: {
     color: UI.textPrimary,
     fontSize: 20,
     fontWeight: "800",
-    marginBottom: 4,
+    flexShrink: 1,
   },
   filaTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   labelTop: { color: UI.textSecondary, fontSize: 12, fontWeight: "500" },
@@ -536,6 +721,63 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: 20,
     textAlign: "center",
+  },
+  seccionFotoModal: {
+    alignItems: "center",
+    marginBottom: 20,
+    gap: 12,
+  },
+  avatarModal: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    backgroundColor: UI.accentSoft,
+    borderWidth: 1.5,
+    borderColor: UI.accentPrimary,
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
+  },
+  avatarModalTexto: {
+    color: UI.accentPrimary,
+    fontSize: 28,
+    fontWeight: "800",
+  },
+  accionesFotoModal: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  btnFotoSecundario: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: UI.accentSoft,
+    borderWidth: 1,
+    borderColor: UI.accentPrimary,
+  },
+  textoBtnFotoPrimario: {
+    color: UI.accentPrimary,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  btnFotoQuitar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: UI.bgInput,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  textoBtnFotoQuitar: {
+    color: UI.accentDanger,
+    fontSize: 13,
+    fontWeight: "600",
   },
   labelFormulario: {
     color: UI.textSecondary,
