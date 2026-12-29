@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import "react-native-reanimated";
+import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import { manejarAccionNotificacion } from "../utils/notificacionDescanso";
 
 export const unstable_settings = {
@@ -21,13 +22,15 @@ if (Constants.appOwnership !== "expo") {
   } catch {}
 }
 
-export default function RootLayout() {
+function RootStack() {
+  const { isDark, ui } = useTheme();
+
   return (
     <>
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: "#000000" },
+          contentStyle: { backgroundColor: ui.bgApp },
         }}
       >
         <Stack.Screen name="(tabs)" />
@@ -36,7 +39,15 @@ export default function RootLayout() {
           options={{ presentation: "modal", headerShown: true, title: "Modal" }}
         />
       </Stack>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? "light" : "dark"} />
     </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <RootStack />
+    </ThemeProvider>
   );
 }

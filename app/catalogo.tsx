@@ -2,7 +2,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -18,11 +18,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EJERCICIOS_DB, EQUIPAMIENTO, GRUPOS_MUSCULARES } from "../ejercicios";
 
-import { UI } from "../constants/ui";
+import { UIPalette } from "../constants/ui";
+import { useTheme } from "../context/ThemeContext";
 
 export default function PantallaCatalogo() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { ui: UI } = useTheme();
+  const styles = useMemo(() => createStyles(UI), [UI]);
   const [ejerciciosPersonalizados, setEjerciciosPersonalizados] = useState<
     any[]
   >([]);
@@ -641,7 +644,8 @@ export default function PantallaCatalogo() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (UI: UIPalette) =>
+  StyleSheet.create({
   container: { flex: 1, backgroundColor: UI.bgApp },
   header: {
     flexDirection: "row",
@@ -696,7 +700,7 @@ const styles = StyleSheet.create({
     borderColor: UI.borderSubtle,
   },
   chipFiltroActivo: {
-    backgroundColor: "rgba(59, 130, 246, 0.15)",
+    backgroundColor: UI.accentSoft,
     borderColor: UI.accentPrimary,
   },
   textoChipFiltro: {

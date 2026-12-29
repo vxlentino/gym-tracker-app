@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -14,7 +14,8 @@ import {
     View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { UI } from "../../constants/ui";
+import { UIPalette } from "../../constants/ui";
+import { useTheme } from "../../context/ThemeContext";
 import {
     chatearConIA,
     DatosUsuarioIA,
@@ -39,6 +40,8 @@ const EQUIPOS = [
 
 export default function PantallaPersonal() {
   const insets = useSafeAreaInsets();
+  const { ui: UI } = useTheme();
+  const styles = useMemo(() => createStyles(UI), [UI]);
 
   const [tipoPlan, setTipoPlan] = useState<DatosUsuarioIA["tipoPlan"]>("ambos");
   const [objetivo, setObjetivo] = useState(OBJETIVOS[0]);
@@ -607,7 +610,14 @@ export default function PantallaPersonal() {
                     m.role === "user" ? styles.burbujaUser : styles.burbujaIA,
                   ]}
                 >
-                  <Text style={styles.textoBurbuja}>{m.text}</Text>
+                  <Text
+                    style={[
+                      styles.textoBurbuja,
+                      m.role !== "user" && styles.textoBurbujaIA,
+                    ]}
+                  >
+                    {m.text}
+                  </Text>
                 </View>
               ))}
 
@@ -642,7 +652,8 @@ export default function PantallaPersonal() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (UI: UIPalette) =>
+  StyleSheet.create({
   container: { flex: 1, backgroundColor: UI.bgApp, paddingHorizontal: 16 },
   header: {
     flexDirection: "row",
@@ -845,6 +856,7 @@ const styles = StyleSheet.create({
     borderColor: UI.borderSubtle,
   },
   textoBurbuja: { color: "#FFFFFF", fontSize: 13, lineHeight: 19 },
+  textoBurbujaIA: { color: UI.textPrimary },
   filaInputChat: {
     flexDirection: "row",
     alignItems: "flex-end",

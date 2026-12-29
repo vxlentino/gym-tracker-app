@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
   Image,
@@ -17,13 +17,16 @@ import {
 import { LineChart } from "react-native-gifted-charts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { UI } from "../../constants/ui";
+import { UIPalette } from "../../constants/ui";
+import { useTheme } from "../../context/ThemeContext";
 
 const FOTO_PERFIL_KEY = "@foto_perfil_usuario";
 
 export default function PantallaPerfil() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { ui: UI } = useTheme();
+  const styles = useMemo(() => createStyles(UI), [UI]);
 
   const [estadisticas, setEstadisticas] = useState({
     entrenos: 0,
@@ -533,7 +536,8 @@ export default function PantallaPerfil() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (UI: UIPalette) =>
+  StyleSheet.create({
   container: { flex: 1, backgroundColor: UI.bgApp, paddingHorizontal: 16 },
   cabeceraPerfil: {
     flexDirection: "row",
@@ -705,7 +709,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.8)",
+    backgroundColor: UI.modalBackdrop,
   },
   cajaModal: {
     backgroundColor: UI.bgCard,
@@ -807,7 +811,7 @@ const styles = StyleSheet.create({
   },
   botonSeleccionGeneroActivo: {
     borderColor: UI.accentPrimary,
-    backgroundColor: "rgba(59, 130, 246, 0.1)",
+    backgroundColor: UI.accentSoft,
   },
   textoGenero: { color: UI.textSecondary, fontWeight: "600", fontSize: 13 },
   textoGeneroActivo: { color: UI.accentPrimary },

@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -11,11 +11,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { UI } from "../constants/ui";
+import { UIPalette } from "../constants/ui";
+import { useTheme } from "../context/ThemeContext";
 
 export default function PantallaEstadisticas() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { ui: UI } = useTheme();
+  const styles = useMemo(() => createStyles(UI), [UI]);
   const [estadisticas, setEstadisticas] = useState({
     totalEntrenos: 0,
     volumenTotal: 0,
@@ -166,7 +169,8 @@ export default function PantallaEstadisticas() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (UI: UIPalette) =>
+  StyleSheet.create({
   container: { flex: 1, backgroundColor: UI.bgApp, paddingHorizontal: 16 },
   header: {
     flexDirection: "row",

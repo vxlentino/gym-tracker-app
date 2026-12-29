@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Modal,
@@ -14,11 +14,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { UI } from "../constants/ui";
+import { UIPalette } from "../constants/ui";
+import { useTheme } from "../context/ThemeContext";
 
 export default function PantallaMedidas() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { ui: UI } = useTheme();
+  const styles = useMemo(() => createStyles(UI), [UI]);
 
   const [historialMedidas, setHistorialMedidas] = useState<any[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
@@ -364,7 +367,8 @@ export default function PantallaMedidas() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (UI: UIPalette) =>
+  StyleSheet.create({
   container: { flex: 1, backgroundColor: UI.bgApp, paddingHorizontal: 16 },
   header: {
     flexDirection: "row",
@@ -443,12 +447,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.8)",
+    backgroundColor: UI.modalBackdrop,
   },
   backdropModalSheet: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.75)",
+    backgroundColor: UI.modalBackdrop,
   },
   cajaModal: {
     backgroundColor: UI.bgCard,

@@ -14,7 +14,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Haptics from "expo-haptics";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import DraggableFlatList, {
   ScaleDecorator,
 } from "react-native-draggable-flatlist";
@@ -49,9 +49,12 @@ import { EJERCICIOS_DB, EQUIPAMIENTO, GRUPOS_MUSCULARES } from "../ejercicios";
 // ==========================================
 // PALETA DE DISEÑO PROFESIONAL (OBSIDIAN THEME)
 // ==========================================
-import { UI } from "../constants/ui";
+import { UIPalette } from "../constants/ui";
+import { useTheme } from "../context/ThemeContext";
 
 export default function PantallaRutina() {
+  const { ui: UI } = useTheme();
+  const styles = useMemo(() => createStyles(UI), [UI]);
   const viewShotRef = useRef<any>(null);
   const insets = useSafeAreaInsets();
   const { rutina } = useLocalSearchParams();
@@ -976,7 +979,11 @@ export default function PantallaRutina() {
 
           {rutinaActiva && (
             <View
-              style={{ height: 2.5, backgroundColor: "#1F1F24", width: "100%" }}
+              style={{
+                height: 2.5,
+                backgroundColor: UI.borderSubtle,
+                width: "100%",
+              }}
             >
               <View
                 style={{
@@ -1930,7 +1937,7 @@ export default function PantallaRutina() {
                         <MaterialCommunityIcons
                           name="minus"
                           size={18}
-                          color="#FFF"
+                          color={UI.textPrimary}
                         />
                       </TouchableOpacity>
                       <Text style={styles.valorStep}>{tempMinutos}</Text>
@@ -1941,7 +1948,7 @@ export default function PantallaRutina() {
                         <MaterialCommunityIcons
                           name="plus"
                           size={18}
-                          color="#FFF"
+                          color={UI.textPrimary}
                         />
                       </TouchableOpacity>
                     </View>
@@ -1961,7 +1968,7 @@ export default function PantallaRutina() {
                         <MaterialCommunityIcons
                           name="minus"
                           size={18}
-                          color="#FFF"
+                          color={UI.textPrimary}
                         />
                       </TouchableOpacity>
                       <Text style={styles.valorStep}>{tempSegundos}</Text>
@@ -1976,7 +1983,7 @@ export default function PantallaRutina() {
                         <MaterialCommunityIcons
                           name="plus"
                           size={18}
-                          color="#FFF"
+                          color={UI.textPrimary}
                         />
                       </TouchableOpacity>
                     </View>
@@ -2020,7 +2027,7 @@ export default function PantallaRutina() {
                         <MaterialCommunityIcons
                           name="minus"
                           size={18}
-                          color="#FFF"
+                          color={UI.textPrimary}
                         />
                       </TouchableOpacity>
                       <Text style={styles.valorStep}>{tempGlobalMinutos}</Text>
@@ -2033,7 +2040,7 @@ export default function PantallaRutina() {
                         <MaterialCommunityIcons
                           name="plus"
                           size={18}
-                          color="#FFF"
+                          color={UI.textPrimary}
                         />
                       </TouchableOpacity>
                     </View>
@@ -2055,7 +2062,7 @@ export default function PantallaRutina() {
                         <MaterialCommunityIcons
                           name="minus"
                           size={18}
-                          color="#FFF"
+                          color={UI.textPrimary}
                         />
                       </TouchableOpacity>
                       <Text style={styles.valorStep}>{tempGlobalSegundos}</Text>
@@ -2072,7 +2079,7 @@ export default function PantallaRutina() {
                         <MaterialCommunityIcons
                           name="plus"
                           size={18}
-                          color="#FFF"
+                          color={UI.textPrimary}
                         />
                       </TouchableOpacity>
                     </View>
@@ -2087,7 +2094,14 @@ export default function PantallaRutina() {
                     ]}
                     onPress={() => setModalTimerGlobalVisible(false)}
                   >
-                    <Text style={styles.textoConfirmarTiempo}>Cancelar</Text>
+                    <Text
+                      style={[
+                        styles.textoConfirmarTiempo,
+                        { color: UI.textSecondary },
+                      ]}
+                    >
+                      Cancelar
+                    </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.btnConfirmarTiempo, { flex: 1 }]}
@@ -2267,7 +2281,8 @@ const formatearTiempoGlobal = (s: number) => {
 // ==========================================
 // ESTILOS MODERNOS (LINEAR / HIG SPEC)
 // ==========================================
-const styles = StyleSheet.create({
+const createStyles = (UI: UIPalette) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: UI.bgApp,
@@ -2470,7 +2485,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 14,
-    backgroundColor: "rgba(255,255,255,0.01)",
+    backgroundColor: "transparent",
   },
   thTexto: {
     fontSize: 10,
@@ -2484,7 +2499,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.03)",
+    borderTopColor: UI.borderSubtle,
   },
   filaSerieCompletada: {
     backgroundColor: UI.bgRowCompleted,
@@ -2599,7 +2614,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#16161B",
+    backgroundColor: UI.bgElevated,
     borderTopWidth: 1,
     borderTopColor: UI.borderSubtle,
     paddingHorizontal: 16,
@@ -2672,7 +2687,7 @@ const styles = StyleSheet.create({
   backdropModal: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.75)",
+    backgroundColor: UI.modalBackdrop,
   },
   sheetModal: {
     backgroundColor: UI.bgCard,
@@ -2827,7 +2842,7 @@ const styles = StyleSheet.create({
     borderColor: UI.borderSubtle,
   },
   chipFiltroActivo: {
-    backgroundColor: "rgba(59, 130, 246, 0.15)",
+    backgroundColor: UI.accentSoft,
     borderColor: UI.accentPrimary,
   },
   textoChipFiltro: {
@@ -2843,7 +2858,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.03)",
+    borderBottomColor: UI.borderSubtle,
   },
   toqueEjercicioCatalogo: {
     flexDirection: "row",

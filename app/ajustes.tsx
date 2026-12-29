@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
   Image,
@@ -17,13 +17,16 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { UI } from "../constants/ui";
+import { UIPalette } from "../constants/ui";
+import { useTheme } from "../context/ThemeContext";
 
 const FOTO_PERFIL_KEY = "@foto_perfil_usuario";
 
 export default function PantallaAjustes() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { theme, ui: UI, setTheme } = useTheme();
+  const styles = useMemo(() => createStyles(UI), [UI]);
 
   const [nombreUsuario, setNombreUsuario] = useState("Atleta");
   const [generoUsuario, setGeneroUsuario] = useState<string | null>(null);
@@ -196,44 +199,58 @@ export default function PantallaAjustes() {
               <View style={styles.filaContenido}>
                 <Text style={styles.filaTitulo}>Tema</Text>
                 <Text style={styles.filaSubtitulo}>
-                  Oscuro OLED activo por defecto
+                  {theme === "dark"
+                    ? "Oscuro OLED activo"
+                    : "Claro limpio activo"}
                 </Text>
               </View>
             </View>
 
             <View style={styles.selectorTema}>
               <TouchableOpacity
-                style={[styles.opcionTema, styles.opcionTemaActiva]}
+                style={[
+                  styles.opcionTema,
+                  theme === "dark" && styles.opcionTemaActiva,
+                ]}
                 activeOpacity={0.8}
+                onPress={() => setTheme("dark")}
               >
                 <MaterialCommunityIcons
                   name="weather-night"
                   size={16}
-                  color="#FFFFFF"
+                  color={theme === "dark" ? "#FFFFFF" : UI.textSecondary}
                 />
                 <Text
-                  style={[styles.textoOpcionTema, styles.textoOpcionTemaActiva]}
+                  style={[
+                    styles.textoOpcionTema,
+                    theme === "dark" && styles.textoOpcionTemaActiva,
+                  ]}
                 >
                   Oscuro
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.opcionTema}
+                style={[
+                  styles.opcionTema,
+                  theme === "light" && styles.opcionTemaActiva,
+                ]}
                 activeOpacity={0.8}
-                onPress={() =>
-                  Alert.alert(
-                    "Tema Claro",
-                    "El cambio dinámico a tema claro se habilitará en la Fase 2.",
-                  )
-                }
+                onPress={() => setTheme("light")}
               >
                 <MaterialCommunityIcons
                   name="white-balance-sunny"
                   size={16}
-                  color={UI.textSecondary}
+                  color={theme === "light" ? "#FFFFFF" : UI.textSecondary}
                 />
-                <Text style={styles.textoOpcionTema}>Claro</Text>
+                <Text
+                  style={[
+                    styles.textoOpcionTema,
+                    theme === "light" && styles.textoOpcionTemaActiva,
+                  ]}
+                >
+                  Claro
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -379,7 +396,8 @@ export default function PantallaAjustes() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (UI: UIPalette) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: UI.bgApp,
@@ -528,7 +546,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.8)",
+    backgroundColor: UI.modalBackdrop,
   },
   cajaModal: {
     backgroundColor: UI.bgCard,
