@@ -1403,28 +1403,6 @@ export default function PantallaRutina() {
                   <Text style={styles.textoMicroAjuste}>+15</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.btnMicroAjuste}
-                  onPress={() =>
-                    setSegundos((s) => {
-                      const n = s + 15;
-                      if (activo) {
-                        const nuevoFin = Date.now() + n * 1000; // <-- NUEVO
-                        finDescansoRef.current = nuevoFin; // <-- NUEVO
-                        if (n > 0) iniciarNotificacionDescanso(nuevoFin);
-                        else cancelarNotificacionDescanso();
-                        AsyncStorage.setItem(
-                          "@descanso_activo",
-                          JSON.stringify({ endTime: nuevoFin }),
-                        );
-                      }
-                      return n;
-                    })
-                  }
-                >
-                  <Text style={styles.textoMicroAjuste}>+15</Text>
-                </TouchableOpacity>
-
                 <View style={styles.accionesDock}>
                   <TouchableOpacity
                     style={[

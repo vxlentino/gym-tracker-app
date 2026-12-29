@@ -271,7 +271,7 @@ export default function PantallaAjustes() {
             </View>
             <View style={styles.filaContenido}>
               <Text style={styles.filaTitulo}>Versión</Text>
-              <Text style={styles.filaSubtitulo}>TRACKER</Text>
+              <Text style={styles.filaSubtitulo}>Repx</Text>
             </View>
             <Text style={styles.valorVersion}>v{versionApp}</Text>
           </View>

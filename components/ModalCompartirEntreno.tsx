@@ -108,14 +108,6 @@ export default function ModalCompartirEntreno({
     }
   };
 
-  const abrirOpcionesFoto = () => {
-    Alert.alert("Foto del entreno", "¿Cómo querés cargar tu foto?", [
-      { text: "Tomar foto ahora", onPress: tomarFoto },
-      { text: "Elegir de la galería", onPress: elegirDeGaleria },
-      { text: "Cancelar", style: "cancel" },
-    ]);
-  };
-
   const guardarEnGaleria = async () => {
     try {
       setGuardando(true);
@@ -123,7 +115,7 @@ export default function ModalCompartirEntreno({
       if (Constants.appOwnership === "expo") {
         Alert.alert(
           "Solo disponible en el APK",
-          "Expo Go en Android no permite guardar directo en la galería. Probá este botón desde tu APK instalado de TRACKER.",
+          "Expo Go en Android no permite guardar directo en la galería. Probá este botón desde tu APK instalado de Repx.",
         );
         return;
       }
@@ -146,7 +138,7 @@ export default function ModalCompartirEntreno({
         if (!permiso.granted) {
           Alert.alert(
             "Permiso necesario",
-            "Activá el permiso de Fotos en los ajustes de TRACKER para guardar en tu galería.",
+            "Activá el permiso de Fotos en los ajustes de Repx para guardar en tu galería.",
           );
           return;
         }
@@ -203,7 +195,7 @@ export default function ModalCompartirEntreno({
               </View>
             </View>
 
-            <Text style={styles.marcaClasica}>TRACKER</Text>
+            <Text style={styles.marcaClasica}>REPX</Text>
           </View>
         </>
       ) : (
@@ -261,7 +253,7 @@ export default function ModalCompartirEntreno({
               fuentesCargadas && { fontFamily: "Caveat_700Bold" },
             ]}
           >
-            Tracker
+            Repx
           </Text>
         </View>
       )}
@@ -281,13 +273,11 @@ export default function ModalCompartirEntreno({
       >
         {/* HEADER */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose}>
+          <TouchableOpacity onPress={onClose} style={styles.headerSide}>
             <Text style={styles.btnCerrar}>Cerrar</Text>
           </TouchableOpacity>
           <Text style={styles.tituloHeader}>Crear foto</Text>
-          <TouchableOpacity onPress={abrirOpcionesFoto}>
-            <Text style={styles.btnFoto}>foto</Text>
-          </TouchableOpacity>
+          <View style={styles.headerSide} />
         </View>
 
         {/* VISTA PREVIA 9:16 */}
@@ -321,7 +311,70 @@ export default function ModalCompartirEntreno({
                 </LinearGradient>
               )}
             </ViewShot>
+
+            {!fotoUri && (
+              <TouchableOpacity
+                style={styles.hintSinFotoOverlay}
+                onPress={elegirDeGaleria}
+                activeOpacity={0.8}
+              >
+                <View style={styles.hintSinFotoPill}>
+                  <MaterialCommunityIcons
+                    name="image-plus"
+                    size={22}
+                    color="rgba(255,255,255,0.9)"
+                  />
+                  <Text style={styles.hintSinFotoTexto}>
+                    Tocá para elegir una foto
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            )}
           </View>
+        </View>
+
+        {/* ACCIONES DIRECTAS DE FOTO */}
+        <View style={styles.filaAccionesFoto}>
+          <TouchableOpacity
+            style={styles.btnAccionFoto}
+            onPress={elegirDeGaleria}
+            activeOpacity={0.8}
+          >
+            <MaterialCommunityIcons
+              name="image-outline"
+              size={18}
+              color={UI.textPrimary}
+            />
+            <Text style={styles.textoBtnAccionFoto}>Galería</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.btnAccionFoto}
+            onPress={tomarFoto}
+            activeOpacity={0.8}
+          >
+            <MaterialCommunityIcons
+              name="camera-outline"
+              size={18}
+              color={UI.textPrimary}
+            />
+            <Text style={styles.textoBtnAccionFoto}>Cámara</Text>
+          </TouchableOpacity>
+
+          {fotoUri && (
+            <TouchableOpacity
+              style={[styles.btnAccionFoto, styles.btnAccionFotoQuitar]}
+              onPress={() => setFotoUri(null)}
+              activeOpacity={0.8}
+            >
+              <MaterialCommunityIcons
+                name="close-circle-outline"
+                size={18}
+                color={UI.accentDanger}
+              />
+              <Text style={styles.textoBtnAccionFotoQuitar}>Quitar</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* SELECTOR DE ESTILO */}
@@ -389,9 +442,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingBottom: 14,
   },
+  headerSide: {
+    width: 56,
+  },
   tituloHeader: { color: UI.textPrimary, fontSize: 16, fontWeight: "700" },
   btnCerrar: { color: UI.textSecondary, fontSize: 15, fontWeight: "600" },
-  btnFoto: { color: UI.accentPrimary, fontSize: 15, fontWeight: "700" },
   zonaPreview: {
     flex: 1,
     justifyContent: "center",
@@ -404,6 +459,33 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: UI.borderSubtle,
+    position: "relative",
+  },
+  hintSinFotoOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 16,
+  },
+  hintSinFotoPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(18, 18, 22, 0.72)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.16)",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  hintSinFotoTexto: {
+    color: "rgba(255, 255, 255, 0.92)",
+    fontSize: 12,
+    fontWeight: "600",
   },
   fondoPoster: {
     flex: 1,
@@ -502,10 +584,42 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   /* CONTROLES INFERIORES */
+  filaAccionesFoto: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 12,
+  },
+  btnAccionFoto: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: UI.bgCard,
+    borderWidth: 1,
+    borderColor: UI.borderSubtle,
+  },
+  btnAccionFotoQuitar: {
+    flex: 0.85,
+  },
+  textoBtnAccionFoto: {
+    color: UI.textPrimary,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  textoBtnAccionFotoQuitar: {
+    color: UI.accentDanger,
+    fontSize: 13,
+    fontWeight: "600",
+  },
   selectorEstilos: {
     flexDirection: "row",
     gap: 10,
-    marginVertical: 14,
+    marginTop: 10,
+    marginBottom: 12,
   },
   btnEstilo: {
     flex: 1,

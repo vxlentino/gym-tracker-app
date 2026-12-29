@@ -77,7 +77,7 @@ export async function iniciarNotificacionDescanso(segundos: number) {
   // 2. Mostramos/actualizamos la notificación fija con cuenta regresiva y 3 botones
   await notifee.displayNotification({
     id: ID_PROGRESO,
-    title: "TRACKER • Descanso",
+    title: "Repx • Descanso",
     body: "Toca para volver a tu rutina",
     android: {
       channelId: CANAL_PROGRESO,
@@ -102,7 +102,7 @@ export async function iniciarNotificacionDescanso(segundos: number) {
     {
       id: ID_FIN,
       title: "¡Descanso terminado!",
-      body: "Volvé a tu siguiente serie en TRACKER.",
+      body: "Volvé a tu siguiente serie en Repx.",
       android: {
         channelId: CANAL_FIN,
         importance: AndroidImportance.HIGH,
@@ -138,7 +138,7 @@ export async function pausarNotificacionDescanso(segundosRestantes: number) {
   // Mostramos el tiempo congelado (sin cronómetro activo) y botón "Reanudar"
   await notifee.displayNotification({
     id: ID_PROGRESO,
-    title: `TRACKER • En pausa (${formatearMMSS(segLimpios)})`,
+    title: `Repx • En pausa (${formatearMMSS(segLimpios)})`,
     body: "Tocá Reanudar para seguir contando",
     android: {
       channelId: CANAL_PROGRESO,

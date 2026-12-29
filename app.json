@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "TRACKER",
+    "name": "Repx",
     "slug": "gym-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/tracker_logo_1024x1024.png",
+    "icon": "./assets/images/repx-icon.png",
     "scheme": "gymtracker",
     "userInterfaceStyle": "dark",
     "ios": {
@@ -13,7 +13,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#000000",
-        "foregroundImage": "./assets/images/tracker_logo_1024x1024.png"
+        "foregroundImage": "./assets/images/repx-icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.valentino.gymtracker",
@@ -33,10 +33,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/repx-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0B0D12",
+          "backgroundColor": "#000000",
           "dark": {
             "backgroundColor": "#000000"
           }
@@ -48,8 +48,8 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "TRACKER necesita permiso para guardar las fotos de tus entrenamientos.",
-          "savePhotosPermission": "TRACKER necesita permiso para guardar tus fotos en la galería.",
+          "photosPermission": "Repx necesita permiso para guardar las fotos de tus entrenamientos.",
+          "savePhotosPermission": "Repx necesita permiso para guardar tus fotos en la galería.",
           "granularPermissions": ["photo"]
         }
       ],
