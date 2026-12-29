@@ -200,62 +200,68 @@ export default function ModalCompartirEntreno({
         </>
       ) : (
         /* ESTILO 2: NEÓN / IMPACTO */
-        <View style={styles.contenedorNeon}>
-          <View style={styles.bloqueNeonCentro}>
-            <Text
-              style={[
-                styles.textoNeonGrande,
-                fuentesCargadas && { fontFamily: "Caveat_700Bold" },
-              ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {rutinaNombre.toUpperCase()}
-            </Text>
+        <>
+          <LinearGradient
+            colors={["rgba(0,0,0,0.55)", "transparent", "rgba(0,0,0,0.75)"]}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.contenedorNeon}>
+            <View style={styles.bloqueNeonCentro}>
+              <Text
+                style={[
+                  styles.textoNeonGrande,
+                  fuentesCargadas && { fontFamily: "Caveat_700Bold" },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {rutinaNombre.toUpperCase()}
+              </Text>
+
+              <Text
+                style={[
+                  styles.textoNeonDato,
+                  fuentesCargadas && { fontFamily: "Caveat_700Bold" },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {volumen.toLocaleString("es-AR")} KG
+              </Text>
+
+              <Text
+                style={[
+                  styles.textoNeonDato,
+                  fuentesCargadas && { fontFamily: "Caveat_700Bold" },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {duracionNeon}
+              </Text>
+
+              <Text
+                style={[
+                  styles.textoNeonDato,
+                  fuentesCargadas && { fontFamily: "Caveat_700Bold" },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {series} SERIES
+              </Text>
+            </View>
 
             <Text
               style={[
-                styles.textoNeonDato,
+                styles.marcaNeon,
                 fuentesCargadas && { fontFamily: "Caveat_700Bold" },
               ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
             >
-              {volumen.toLocaleString("es-AR")} KG
-            </Text>
-
-            <Text
-              style={[
-                styles.textoNeonDato,
-                fuentesCargadas && { fontFamily: "Caveat_700Bold" },
-              ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {duracionNeon}
-            </Text>
-
-            <Text
-              style={[
-                styles.textoNeonDato,
-                fuentesCargadas && { fontFamily: "Caveat_700Bold" },
-              ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {series} SERIES
+              Repx
             </Text>
           </View>
-
-          <Text
-            style={[
-              styles.marcaNeon,
-              fuentesCargadas && { fontFamily: "Caveat_700Bold" },
-            ]}
-          >
-            Repx
-          </Text>
-        </View>
+        </>
       )}
     </View>
   );

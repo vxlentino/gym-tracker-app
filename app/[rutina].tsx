@@ -189,6 +189,7 @@ export default function PantallaRutina() {
   const [nombreUsuario, setNombreUsuario] = useState("Atleta");
   const appState = useRef(AppState.currentState);
   const inicioRutinaRef = useRef<number | null>(null);
+  const duracionPausadaRef = useRef<number | null>(null);
   const finDescansoRef = useRef<number | null>(null);
   const finTimerGlobalRef = useRef<number | null>(null);
 
@@ -785,6 +786,13 @@ export default function PantallaRutina() {
   };
 
   const terminarEntrenamiento = () => {
+    const duracionCongelada = inicioRutinaRef.current
+      ? Math.max(0, Math.floor((Date.now() - inicioRutinaRef.current) / 1000))
+      : tiempoGlobal;
+    duracionPausadaRef.current = duracionCongelada;
+    inicioRutinaRef.current = null;
+    setTiempoGlobal(duracionCongelada);
+
     let records = 0;
     ejerciciosSeleccionados.forEach((ej) => {
       ej.series.forEach((s: any, idx: number) => {
@@ -799,6 +807,19 @@ export default function PantallaRutina() {
     setRecordsLogrados(records);
     setRutinaActiva(false);
     setModalTerminarVisible(true);
+  };
+
+  const volverDelResumen = () => {
+    const segundosPausados = duracionPausadaRef.current ?? tiempoGlobal;
+    const nuevoInicio = Date.now() - segundosPausados * 1000;
+    inicioRutinaRef.current = nuevoInicio;
+    duracionPausadaRef.current = null;
+    AsyncStorage.setItem(
+      "@rutina_activa",
+      JSON.stringify({ nombre: rutina, timestamp: nuevoInicio }),
+    );
+    setModalTerminarVisible(false);
+    setRutinaActiva(true);
   };
 
   const descartarEntrenamiento = () => {
@@ -819,6 +840,7 @@ export default function PantallaRutina() {
             }));
             guardarRutina(reset);
             inicioRutinaRef.current = null;
+            duracionPausadaRef.current = null;
             finDescansoRef.current = null;
             finTimerGlobalRef.current = null;
             cancelarNotificacionDescanso();
@@ -843,7 +865,7 @@ export default function PantallaRutina() {
         rutinaNombre: rutina,
         volumen: calcularVolumen(),
         ejercicios: ejerciciosSeleccionados,
-        tiempo: tiempoGlobal,
+        tiempo: duracionPausadaRef.current ?? tiempoGlobal,
         notas: notasEntreno,
       };
 
@@ -864,6 +886,7 @@ export default function PantallaRutina() {
       guardarRutina(reset);
 
       inicioRutinaRef.current = null;
+      duracionPausadaRef.current = null;
       finDescansoRef.current = null;
       finTimerGlobalRef.current = null;
       cancelarNotificacionDescanso();
@@ -2127,10 +2150,7 @@ export default function PantallaRutina() {
             animationType="slide"
             transparent={false}
             visible={modalTerminarVisible}
-            onRequestClose={() => {
-              setModalTerminarVisible(false);
-              setRutinaActiva(true);
-            }}
+            onRequestClose={volverDelResumen}
           >
             <View
               style={[
@@ -2142,12 +2162,7 @@ export default function PantallaRutina() {
               ]}
             >
               <View style={styles.navBarCatalogo}>
-                <TouchableOpacity
-                  onPress={() => {
-                    setModalTerminarVisible(false);
-                    setRutinaActiva(true);
-                  }}
-                >
+                <TouchableOpacity onPress={volverDelResumen}>
                   <Text style={styles.linkCancelar}>Volver</Text>
                 </TouchableOpacity>
                 <Text style={styles.tituloNavCatalogo}>Resumen de sesión</Text>
