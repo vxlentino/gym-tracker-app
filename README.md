@@ -19,7 +19,7 @@
 
 ## Funcionalidades principales
 
-- **Entrenamiento y rutinas en vivo:** Organización por carpetas, biblioteca de ejercicios con creación personalizada, carga de series/pesos/notas, reordenamiento *drag & drop*, detección automática de récords personales (PRs) y duración de sesión con pausa al abrir el resumen.
+- **Entrenamiento y rutinas en vivo:** Organización por carpetas, biblioteca de ejercicios con creación personalizada, carga de series/pesos/notas, reordenamiento _drag & drop_, detección automática de récords personales (PRs) y duración de sesión con pausa al abrir el resumen.
 - **Descanso nativo en segundo plano:** Temporizador persistente con notificaciones interactivas en Android (`-15s`, `Pausar / Reanudar`, `+15s`) y alarma exacta sincronizada bidireccionalmente con la app.
 - **Coach IA (pestaña Personal):** Interfaz estilo chat para resolver dudas con base científica o pedir/editar planes en vivo, separada de la vista **Mi Plan** (Entrenamiento y Alimentación con macros y dos opciones por comida) y sincronización opcional hacia la pestaña **Rutinas**.
 - **Tarjetas compartibles en 2K:** Generador de pósters del entrenamiento en `1440×2560 px` con carga de foto desde cámara o galería, estilos **Clásico** y **Neón**, y guardado directo en la galería de Android.
@@ -38,28 +38,28 @@
   - perfil-ajustes.png: Pantalla de Perfil o Ajustes mostrando el selector de tema Claro/Oscuro.
 -->
 
-| Rutina en vivo | Coach IA | Crear foto | Perfil y Ajustes |
-| :---: | :---: | :---: | :---: |
-| <img src="./docs/screenshots/rutina.png" alt="Rutina en vivo" width="200" /> | <img src="./docs/screenshots/coach-ia.png" alt="Coach IA" width="200" /> | <img src="./docs/screenshots/compartir.png" alt="Crear foto" width="200" /> | <img src="./docs/screenshots/perfil-ajustes.png" alt="Perfil y Ajustes" width="200" /> |
+|                                Rutina en vivo                                |                                 Coach IA                                 |                                 Crear foto                                  |                                Perfil                                |                                Ajustes                                 |
+| :--------------------------------------------------------------------------: | :----------------------------------------------------------------------: | :-------------------------------------------------------------------------: | :------------------------------------------------------------------: | :--------------------------------------------------------------------: |
+| <img src="./docs/screenshots/rutina.png" alt="Rutina en vivo" width="170" /> | <img src="./docs/screenshots/coach-ia.png" alt="Coach IA" width="170" /> | <img src="./docs/screenshots/compartir.png" alt="Crear foto" width="170" /> | <img src="./docs/screenshots/perfil.png" alt="Perfil" width="170" /> | <img src="./docs/screenshots/ajustes.png" alt="Ajustes" width="170" /> |
 
 ---
 
 ## Stack tecnológico
 
-| Tecnología / Librería | Rol en Repx |
-| :--- | :--- |
-| **TypeScript (`~6.0.3`)** | Tipado estricto de pantallas, contratos de IA (`PlanIAGenerado`, `RespuestaChatIA`), estado de notificaciones y paletas de tema. |
-| **React Native (`0.86.3`) + React (`19.2.3`)** | Base nativa de la interfaz, gestos, listas y renderizado móvil con React Compiler habilitado. |
-| **Expo SDK 57 + Expo Router (`~57.0.21`)** | Navegación basada en archivos (`(tabs)` + pantallas de stack) con rutas tipadas y configuración de plugins nativos. |
-| **AsyncStorage (`2.2.0`)** | Almacenamiento local *offline-first* para rutinas, historial, medidas, perfil, tema, estado de descanso y planes de la IA. |
-| **Notifee (`@notifee/react-native ^9.1.8`)** | Notificación persistente con cronómetro regresivo, acciones interactivas en segundo plano y alarma exacta al finalizar el descanso. |
-| **Gemini REST API (`gemini-3.5-flash-lite`)** | Motor del Coach IA con `responseMimeType: "application/json"`, reintento ante `503` y respuestas estructuradas con base científica. |
-| **react-native-view-shot (`5.1.0`)** | Captura del póster de resumen del entrenamiento en formato PNG a resolución 2K (`1440×2560 px`). |
-| **expo-image-picker (`~57.0.18`)** | Selección de fotos para el avatar del perfil, ejercicios personalizados y fondo de la tarjeta compartible. |
-| **expo-media-library (`~57.0.5`)** | Guardado directo de las imágenes generadas en la galería de Android con permisos granulares de fotos. |
-| **ThemeContext (`context/ThemeContext.tsx`)** | Contexto propio de tema Claro / Oscuro (OLED `#000000` por defecto) con persistencia local y paletas centralizadas en `constants/ui.ts`. |
-| **react-native-safe-area-context (`~57.0.0`)** | Ajuste dinámico de TabBar, headers, docks flotantes y modales en dispositivos con notch, gestos o barra clásica de 3 botones. |
-| **EAS Build** | Generación de builds nativos de Android (`.apk` en perfil `preview` y build de producción) con inyección segura de variables de entorno. |
+| Tecnología / Librería                          | Rol en Repx                                                                                                                              |
+| :--------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| **TypeScript (`~6.0.3`)**                      | Tipado estricto de pantallas, contratos de IA (`PlanIAGenerado`, `RespuestaChatIA`), estado de notificaciones y paletas de tema.         |
+| **React Native (`0.86.3`) + React (`19.2.3`)** | Base nativa de la interfaz, gestos, listas y renderizado móvil con React Compiler habilitado.                                            |
+| **Expo SDK 57 + Expo Router (`~57.0.21`)**     | Navegación basada en archivos (`(tabs)` + pantallas de stack) con rutas tipadas y configuración de plugins nativos.                      |
+| **AsyncStorage (`2.2.0`)**                     | Almacenamiento local _offline-first_ para rutinas, historial, medidas, perfil, tema, estado de descanso y planes de la IA.               |
+| **Notifee (`@notifee/react-native ^9.1.8`)**   | Notificación persistente con cronómetro regresivo, acciones interactivas en segundo plano y alarma exacta al finalizar el descanso.      |
+| **Gemini REST API (`gemini-3.5-flash-lite`)**  | Motor del Coach IA con `responseMimeType: "application/json"`, reintento ante `503` y respuestas estructuradas con base científica.      |
+| **react-native-view-shot (`5.1.0`)**           | Captura del póster de resumen del entrenamiento en formato PNG a resolución 2K (`1440×2560 px`).                                         |
+| **expo-image-picker (`~57.0.18`)**             | Selección de fotos para el avatar del perfil, ejercicios personalizados y fondo de la tarjeta compartible.                               |
+| **expo-media-library (`~57.0.5`)**             | Guardado directo de las imágenes generadas en la galería de Android con permisos granulares de fotos.                                    |
+| **ThemeContext (`context/ThemeContext.tsx`)**  | Contexto propio de tema Claro / Oscuro (OLED `#000000` por defecto) con persistencia local y paletas centralizadas en `constants/ui.ts`. |
+| **react-native-safe-area-context (`~57.0.0`)** | Ajuste dinámico de TabBar, headers, docks flotantes y modales en dispositivos con notch, gestos o barra clásica de 3 botones.            |
+| **EAS Build**                                  | Generación de builds nativos de Android (`.apk` en perfil `preview` y build de producción) con inyección segura de variables de entorno. |
 
 ---
 
@@ -97,7 +97,7 @@
 
 ## Decisiones técnicas destacadas
 
-- **Arquitectura *offline-first* con cronómetros basados en timestamps:** Toda la app funciona sin conexión usando `AsyncStorage`, y tanto la duración de la sesión como los temporizadores de descanso se recalculan contra `Date.now()` para sobrevivir a bloqueos de pantalla o cambios de app sin desfasarse.
+- **Arquitectura _offline-first_ con cronómetros basados en timestamps:** Toda la app funciona sin conexión usando `AsyncStorage`, y tanto la duración de la sesión como los temporizadores de descanso se recalculan contra `Date.now()` para sobrevivir a bloqueos de pantalla o cambios de app sin desfasarse.
 - **Salida JSON estructurada y resguardo post-parseo en el Coach IA:** `utils/iaTracker.ts` solicita a Gemini un contrato fijo (`{ respuesta, huboCambio, planActualizado }`), limpia posibles bloques markdown antes de parsear y preserva automáticamente la sección no modificada (`entrenamiento` o `nutricion`) cuando el usuario edita o genera planes parciales.
 - **Credenciales desacopladas del código fuente:** La API key de Gemini se lee desde `EXPO_PUBLIC_GEMINI_API_KEY` vía `.env` (ignorado por Git) en desarrollo local y se inyecta mediante secretos/variables de entorno en EAS Build.
 - **Safe Area y tema propio compatibles con EAS Build:** El cambio de tema se resolvió con un `ThemeContext` liviano y `SafeAreaProvider` en la raíz, evitando acoplarse a APIs internas de navegación restringidas en builds nativos de Expo.
